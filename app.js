@@ -892,6 +892,20 @@
   // ---------- PROGRESS screen ----------
   let metric = "weight";
   let progressFocus = null; // exercise from the latest save, shown first on Progress
+  // Collapsible Progress sections (Sessions / All exercises); open state is remembered
+  let dropOpen = {};
+  try { dropOpen = JSON.parse(localStorage.getItem("reptracker:drops") || "{}") || {}; } catch (_) {}
+  function dropSection(key, title, meta, body) {
+    return `<details class="drop" data-drop="${key}" ${dropOpen[key] ? "open" : ""}>
+      <summary class="drop-head"><span class="drop-title">${title}</span><span class="drop-meta">${meta}</span></summary>
+      <div class="drop-body">${body}</div></details>`;
+  }
+  document.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (!d || !d.dataset || !d.dataset.drop) return;
+    dropOpen[d.dataset.drop] = d.open;
+    try { localStorage.setItem("reptracker:drops", JSON.stringify(dropOpen)); } catch (_) {}
+  }, true);
 
   function exerciseHistory(name) {
     const key = norm(name);
@@ -981,17 +995,21 @@
 
     drawChart(hist, metric);
 
-    $("#progressSessions").innerHTML =
-      `<h2 class="section-title">Sessions</h2>` +
-      [...hist]
-        .reverse()
-        .map(
-          (h) => `<div class="card"><div class="row between"><b>${fmtDate(h.date)}</b><span class="muted small">${
-            type === "cardio" ? `${h.dist} km` : type === "bodyweight" ? `${h.reps} reps` : `${round(h.volume, 0).toLocaleString()} ${u} vol`
-          }</span></div>
-            <div class="muted small" style="margin-top:4px">${esc(setsSummary(h.sets, u, h.type))}</div></div>`
-        )
-        .join("");
+    const sessRows = [...hist]
+      .reverse()
+      .map(
+        (h) => `<div class="card"><div class="row between"><b>${fmtDate(h.date)}</b><span class="muted small">${
+          type === "cardio" ? `${h.dist} km` : type === "bodyweight" ? `${h.reps} reps` : `${round(h.volume, 0).toLocaleString()} ${u} vol`
+        }</span></div>
+          <div class="muted small" style="margin-top:4px">${esc(setsSummary(h.sets, u, h.type))}</div></div>`
+      )
+      .join("");
+    $("#progressSessions").innerHTML = dropSection(
+      "sessions",
+      `Sessions · ${esc(sel.value)}`,
+      `${hist.length} · last ${fmtDate(hist[hist.length - 1].date, { day: "numeric", month: "short" })}`,
+      sessRows
+    );
   }
 
   function drawChart(hist, key, opts = {}) {
@@ -1073,12 +1091,13 @@
         </button>`;
       })
       .join("");
-    $("#progressAll").innerHTML = `<h2 class="section-title">All exercises (${names.length})</h2><div class="card ex-rows">${rows}</div>`;
+    $("#progressAll").innerHTML = dropSection("all", "All exercises", `${names.length}`, `<div class="card ex-rows">${rows}</div>`);
   }
   on("#progressAll", "click", (e) => {
     const b = e.target.closest("[data-ex-name]");
     if (!b) return;
     $("#progressExercise").value = b.dataset.exName;
+    dropOpen.sessions = true; // show the chosen exercise's sessions
     renderProgress();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
@@ -1697,11 +1716,14 @@
       tile(`${change > 0 ? "+" : ""}${change}`, "Since start") +
       tile(`${round(Math.min(...same.map((b) => b.v)), 1)}–${round(Math.max(...same.map((b) => b.v)), 1)}`, "Range");
     drawChart(hist, "bw", { pr: false });
-    $("#progressSessions").innerHTML =
-      `<h2 class="section-title">Weigh-ins</h2>` +
+    $("#progressSessions").innerHTML = dropSection(
+      "weighins",
+      "Weigh-ins",
+      `${same.length}`,
       [...same].reverse()
         .map((b) => `<div class="card"><div class="row between"><b>${fmtDate(b.date)}</b><span>${esc(fmtBW(b))} <span class="muted small">${bwChange(b)}</span></span></div></div>`)
-        .join("");
+        .join("")
+    );
   }
 
   function weighInEvent(local, stamp, link) {

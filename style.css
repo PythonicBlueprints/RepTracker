@@ -436,3 +436,18 @@ body.no-scroll { overflow: hidden; }
 .trend.down { color: var(--danger); }
 .trend.same { color: var(--muted); }
 .trend.new { color: var(--accent-2); }
+
+/* Progress dropdown sections */
+.drop { margin-top: 14px; }
+.drop-head { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; font-weight: 700; font-size: 15px;
+  -webkit-tap-highlight-color: transparent; user-select: none; }
+.drop-head::-webkit-details-marker { display: none; }
+.drop-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop-meta { flex-shrink: 0; color: var(--muted); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.drop-meta::after { content: "▾"; font-size: 14px; transition: transform .2s; }
+.drop[open] .drop-meta::after { transform: rotate(180deg); }
+.drop[open] .drop-head { border-color: var(--accent); }
+.drop-body { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; animation: dropIn .2s ease; }
+.drop-body > .card { margin: 0; }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
