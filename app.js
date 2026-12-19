@@ -1,4 +1,4 @@
-/* RepTracker — all data is stored in localStorage on this device. */
+/* RepRage — all data is stored in localStorage on this device. */
 (() => {
   "use strict";
 
@@ -78,7 +78,7 @@
   const on = (sel, ev, fn, opts) => {
     const el = $(sel);
     if (el) el.addEventListener(ev, fn, opts);
-    else console.warn("RepTracker: missing element", sel);
+    else console.warn("RepRage: missing element", sel);
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1235,10 +1235,10 @@
   });
 
   on("#exportData", "click", () => {
-    const blob = new Blob([JSON.stringify({ app: "RepTracker", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ app: "RepRage", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `reptracker-backup-${todayISO()}.json`;
+    a.download = `reprage-backup-${todayISO()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1260,7 +1260,7 @@
       renderSettings();
       toast("Backup imported ✓");
     } catch (_) {
-      alert("That file doesn't look like a RepTracker backup.");
+      alert("That file doesn't look like a RepRage backup.");
     }
   });
 
@@ -1571,7 +1571,7 @@
     );
     const days = [...c.days].sort().map((d) => ICS_DAYS[d]).join(",");
     return [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//RepTracker//Cute Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//RepRage//Cute Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
       "BEGIN:VEVENT",
       `UID:reptracker-${uid()}@reptracker`,
       `DTSTAMP:${stamp}`,
