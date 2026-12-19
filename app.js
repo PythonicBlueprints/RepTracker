@@ -247,6 +247,7 @@
       : `<span class="empty">Pick a split first.</span>`;
 
     renderExercises();
+    renderBuddy();
   }
 
   // Blur the focused field first: its blur/change handlers would otherwise
@@ -546,6 +547,7 @@
       notes: (draft.notes || "").trim(),
       createdAt: Date.now(),
     };
+    const prs = findPRs(record);
     if (draft.editingId) {
       const idx = state.workouts.findIndex((w) => w.id === draft.editingId);
       if (idx >= 0) {
@@ -559,8 +561,10 @@
     draft = emptyDraft();
     draft.splitId = record.splitId || draft.splitId;
     saveDraft();
-    toast(wasEdit ? "Workout updated ✓" : "Workout saved 💪");
     go("history");
+    if (wasEdit) toast("Workout updated ✓");
+    else if (cute().on) celebrate(record, prs);
+    else toast("Workout saved 💪");
   });
 
   // ---------- HISTORY screen ----------
@@ -807,6 +811,7 @@
   const openSplits = new Set();
 
   function renderSettings() {
+    renderCuteSettings();
     $$("#unitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.u === state.units));
     const el = $("#splitEditor");
     if (!state.splits.length) {
@@ -917,7 +922,7 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.splits) || !Array.isArray(d.workouts)) throw new Error("bad file");
       if (!confirm(`Import ${d.workouts.length} workouts and ${d.splits.length} splits? This replaces your current data.`)) return;
-      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts, exTypes: d.exTypes || {} };
+      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts, exTypes: d.exTypes || {}, cute: d.cute };
       save();
       draft = emptyDraft();
       saveDraft();
@@ -931,12 +936,333 @@
   $("#resetData").addEventListener("click", () => {
     if (!confirm("Delete ALL workouts and splits from this device? This cannot be undone.")) return;
     if (!confirm("Are you sure? Consider exporting a backup first.")) return;
-    state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {} };
+    state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {}, cute: state.cute };
     save();
     draft = emptyDraft();
     saveDraft();
     renderSettings();
     toast("All data deleted");
+  });
+
+  // ---------- CUTE REMINDERS (Repsy the gym buddy) ----------
+  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const ICS_DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function cute() {
+    if (!state.cute) state.cute = {};
+    const c = state.cute;
+    if (c.on === undefined) c.on = true;
+    if (!c.goal) c.goal = 3;
+    if (!Array.isArray(c.days)) c.days = [1, 3, 5]; // Mon, Wed, Fri
+    if (!c.time) c.time = "18:00";
+    return c;
+  }
+
+  // Repsy: an original little mochi-blob holding a dumbbell. Moods change the face.
+  function repsySVG(mood = "happy") {
+    const eyes = {
+      happy: `<path d="M38 52q5-6 10 0M62 52q5-6 10 0" class="ln"/>`,
+      excited: `<path d="M37 49l6 4-6 4M73 49l-6 4 6 4" class="ln"/>`,
+      sad: `<circle cx="43" cy="53" r="3.6" class="fill"/><circle cx="67" cy="53" r="3.6" class="fill"/><path d="M37 45l9 2M73 45l-9 2" class="ln thin"/><path d="M41 59q-2 6 0 8q2-2 0-8z" class="tear"/>`,
+      calm: `<circle cx="43" cy="53" r="3.6" class="fill"/><circle cx="67" cy="53" r="3.6" class="fill"/><circle cx="44.3" cy="51.8" r="1.2" fill="#fff"/><circle cx="68.3" cy="51.8" r="1.2" fill="#fff"/>`,
+    }[mood] || "";
+    const mouth = {
+      happy: `<path d="M49 62q6 7 12 0" class="ln"/>`,
+      excited: `<path d="M48 61q7 0 14 0q-1 9-7 9t-7-9z" class="mouth"/>`,
+      sad: `<path d="M50 66q5-5 10 0" class="ln"/>`,
+      calm: `<path d="M51 63q4 3 8 0" class="ln"/>`,
+    }[mood];
+    return `<svg viewBox="0 0 110 100" class="repsy ${mood}" aria-hidden="true">
+      <g class="bar"><rect x="8" y="10" width="94" height="5" rx="2.5" fill="#c9c2ff"/>
+        <rect x="4" y="3" width="10" height="19" rx="3" fill="#7c5cff"/><rect x="96" y="3" width="10" height="19" rx="3" fill="#7c5cff"/></g>
+      <path d="M25 56Q11 40 13 18M85 56Q99 40 97 18" class="arm"/>
+      <path d="M55 26c-22 0-36 16-36 38c0 20 16 30 36 30s36-10 36-30c0-22-14-38-36-38z" class="body"/>
+      <ellipse cx="34" cy="65" rx="6" ry="3.6" class="blush"/><ellipse cx="76" cy="65" rx="6" ry="3.6" class="blush"/>
+      ${eyes}${mouth}
+      <path d="M50 27q3-8 9-6q-4 1-5 6" class="sprout"/>
+    </svg>`;
+  }
+
+  const startOfWeek = (d) => {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); // Monday
+    return x;
+  };
+  const isoOf = (d) => {
+    const x = new Date(d);
+    x.setMinutes(x.getMinutes() - x.getTimezoneOffset());
+    return x.toISOString().slice(0, 10);
+  };
+  function daysWithWorkouts() {
+    return new Set(state.workouts.map((w) => w.date));
+  }
+  function weekCount(weekStart) {
+    const from = isoOf(weekStart);
+    const end = new Date(weekStart);
+    end.setDate(end.getDate() + 7);
+    const to = isoOf(end);
+    return [...daysWithWorkouts()].filter((d) => d >= from && d < to).length;
+  }
+  // Weeks in a row hitting the weekly goal (this week counts once it's reached)
+  function weekStreak() {
+    const goal = cute().goal;
+    let wk = startOfWeek(new Date());
+    let n = 0;
+    if (weekCount(wk) >= goal) n++;
+    for (let i = 0; i < 520; i++) {
+      wk.setDate(wk.getDate() - 7);
+      if (weekCount(wk) >= goal) n++;
+      else break;
+    }
+    return n;
+  }
+  function daysSinceLast() {
+    if (!state.workouts.length) return null;
+    const last = state.workouts.reduce((m, w) => (w.date > m ? w.date : m), "");
+    const diff = (new Date(todayISO() + "T00:00:00") - new Date(last + "T00:00:00")) / 86400000;
+    return Math.max(0, Math.round(diff));
+  }
+
+  const LINES = {
+    pep: [
+      "Every rep is a tiny hug for your future self 🤗",
+      "You + me + gains = besties forever 💜",
+      "Small steps still count. Tiny reps, big heart! 🐣",
+      "Drink water, lift heavy, be adorable 💧✨",
+      "Your muscles are cheering for you. Can you hear them? 📣",
+      "Progress, not perfection! You're doing amazing sweetie 🌸",
+      "One more set? For me? Pleeease 🥺👉👈",
+      "Strong is cute. You are very cute. 💪🎀",
+      "Sore today, strong tomorrow (｡•̀ᴗ-)✧",
+      "Showing up is the hardest part, and you're here! 🌈",
+      "Let's make today a little bit stronger ☀️",
+      "I believe in you more than I believe in snacks 🍪",
+      "Breathe in confidence, breathe out excuses 🫧",
+      "You're not just lifting weights, you're lifting your mood 🎈",
+    ],
+    first: ["Hi! I'm Repsy 🐣 Let's log your very first workout together!", "Hello new friend! 💜 Pick a split and a day below and let's start!"],
+    doneToday: [
+      "You already trained today! I'm sooo proud of you 🥹💜",
+      "Workout done! Time to eat yummy protein and rest 🍳😴",
+      "Muscles grow while you nap. Go be cozy now 🛌✨",
+    ],
+    gymTime: [
+      "It's gym o'clock! ⏰ Let's goooo (ง •̀_•́)ง",
+      "Psst… today is a gym day! I packed your motivation 🎒💜",
+      "Gym time! I'll be right here counting your reps 🔢🐣",
+    ],
+    miss: [
+      "I miss you… 🥺 It's been {n} days. Even a short session counts!",
+      "Hiii, it's been {n} days! Your dumbbells are lonely 🥺🏋️",
+      "{n} days without you… I've been practicing my cheers! Come back? 💜",
+    ],
+    goalMet: [
+      "Weekly goal smashed! 🎉 You're a superstar ⭐",
+      "{c} workouts this week! You're unstoppable 🚀💜",
+    ],
+    rest: ["Rest days are part of the plan too. Stretch and smile 🧘", "No gym today? Take a walk and enjoy the sunshine 🌤️"],
+    morning: ["Good morning, sunshine! ☀️", "Rise and shine, champ! 🌅"],
+    afternoon: ["Good afternoon, strong bean! 🌱"],
+    evening: ["Good evening, superstar! 🌙", "Hey night owl! 🦉"],
+    celebrate: [
+      "YAAAY! You did it! 🎉",
+      "Workout complete! You're amazing! 💜",
+      "Look at you go! So strong, so cute! 💪✨",
+      "Another one in the books! I'm so proud 🥹",
+    ],
+  };
+  const fill = (t, vars) => t.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+
+  function buddyMessage(tapped) {
+    const c = cute();
+    const now = new Date();
+    const doneToday = daysWithWorkouts().has(todayISO());
+    const since = daysSinceLast();
+    const thisWeek = weekCount(startOfWeek(now));
+    const gymDay = c.days.includes(now.getDay());
+    const [hh, mm] = c.time.split(":").map(Number);
+    const pastTime = now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm - 60; // within an hour before, or after
+    const hour = now.getHours();
+    const hello = pick(hour < 12 ? LINES.morning : hour < 17 ? LINES.afternoon : LINES.evening);
+    const vars = { n: since, c: thisWeek };
+
+    if (tapped) return { mood: pick(["happy", "excited", "calm"]), text: pick(LINES.pep) };
+    if (since === null) return { mood: "excited", text: pick(LINES.first) };
+    if (doneToday) return { mood: "happy", text: fill(pick(thisWeek >= c.goal ? [...LINES.doneToday, ...LINES.goalMet] : LINES.doneToday), vars) };
+    if (since >= 4) return { mood: "sad", text: fill(pick(LINES.miss), vars) };
+    if (gymDay && pastTime) return { mood: "excited", text: pick(LINES.gymTime) };
+    if (thisWeek >= c.goal) return { mood: "happy", text: fill(pick(LINES.goalMet), vars) };
+    if (!gymDay) return { mood: "calm", text: `${hello} ${pick(LINES.rest)}` };
+    return { mood: "happy", text: `${hello} ${pick(LINES.pep)}` };
+  }
+
+  function renderBuddy(tapped = false) {
+    const el = $("#buddy");
+    const c = cute();
+    el.classList.toggle("hidden", !c.on);
+    if (!c.on) return;
+    const { mood, text } = buddyMessage(tapped);
+    const thisWeek = weekCount(startOfWeek(new Date()));
+    const streak = weekStreak();
+    const hearts = Array.from({ length: c.goal }, (_, i) => `<span class="${i < thisWeek ? "on" : ""}">♥</span>`).join("");
+    el.innerHTML = `
+      <button class="buddy-face ${tapped ? "boing" : ""}" id="buddyTap" aria-label="Tap Repsy for motivation">${repsySVG(mood)}</button>
+      <div class="buddy-main">
+        <div class="bubble">${esc(text)}</div>
+        <div class="buddy-stats">
+          <span class="hearts" title="This week: ${thisWeek} of ${c.goal}">${hearts}</span>
+          <span class="muted small">${thisWeek}/${c.goal} this week</span>
+          ${streak ? `<span class="streak">🔥 ${streak} wk streak</span>` : ""}
+        </div>
+      </div>`;
+  }
+  $("#buddy").addEventListener("click", (e) => {
+    if (e.target.closest("#buddyTap")) renderBuddy(true);
+  });
+
+  // Personal bests in this workout vs. everything logged before it
+  function findPRs(record) {
+    const prev = state.workouts.filter((w) => w.id !== record.id);
+    const out = [];
+    for (const ex of record.exercises) {
+      const key = norm(ex.name);
+      const type = exType(ex);
+      const past = prev.flatMap((w) => w.exercises.filter((e) => norm(e.name) === key && exType(e) === type));
+      if (!past.length) continue;
+      const val = (e) =>
+        type === "cardio" ? e.sets.reduce((t, s) => t + num(s.d), 0)
+        : type === "bodyweight" ? Math.max(0, ...e.sets.map((s) => num(s.r)))
+        : Math.max(0, ...e.sets.map((s) => num(s.w)));
+      const now = val(ex);
+      const best = Math.max(...past.map(val));
+      if (now > best && now > 0) {
+        const unit = type === "cardio" ? "km" : type === "bodyweight" ? "reps" : state.units;
+        out.push(`${ex.name}: ${round(now, 2)} ${unit}`);
+      }
+    }
+    return out;
+  }
+
+  function celebrate(record, prs) {
+    const el = $("#celebrate");
+    const thisWeek = weekCount(startOfWeek(new Date()));
+    const goal = cute().goal;
+    const goalLine =
+      record.date >= isoOf(startOfWeek(new Date()))
+        ? thisWeek >= goal
+          ? `🎯 Weekly goal reached: ${thisWeek}/${goal}!`
+          : `${goal - thisWeek} more this week to hit your goal 💪`
+        : "";
+    const confetti = Array.from({ length: 22 }, (_, i) => {
+      const ch = pick(["💜", "💖", "⭐", "✨", "🎀", "🌸", "💪"]);
+      return `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;font-size:${16 + Math.random() * 16}px">${ch}</span>`;
+    }).join("");
+    el.innerHTML = `<div class="confetti">${confetti}</div>
+      <div class="celebrate-card">
+        <div class="buddy-face boing big">${repsySVG("excited")}</div>
+        <h2>${esc(pick(LINES.celebrate))}</h2>
+        <p class="muted">${esc(record.dayName)} · ${record.exercises.length} exercise${record.exercises.length === 1 ? "" : "s"}</p>
+        ${prs.length ? `<div class="pr-box"><b>🏆 New personal best${prs.length > 1 ? "s" : ""}!</b>${prs.map((p) => `<div>${esc(p)}</div>`).join("")}</div>` : ""}
+        ${goalLine ? `<p class="goal-line">${esc(goalLine)}</p>` : ""}
+        <button class="btn primary full" id="celebrateClose">Yay! 💜</button>
+      </div>`;
+    el.classList.remove("hidden");
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+  }
+  $("#celebrate").addEventListener("click", (e) => {
+    if (e.target.id === "celebrateClose" || e.target.id === "celebrate") $("#celebrate").classList.add("hidden");
+  });
+
+  // Settings UI
+  function renderCuteSettings() {
+    const c = cute();
+    $("#cuteOn").checked = c.on;
+    $("#goalVal").textContent = c.goal;
+    $("#cuteTime").value = c.time;
+    // Show Mon..Sun
+    $("#cuteDays").innerHTML = [1, 2, 3, 4, 5, 6, 0]
+      .map((d) => `<button type="button" class="chip ${c.days.includes(d) ? "on" : ""}" data-d="${d}">${DAY_NAMES[d]}</button>`)
+      .join("");
+  }
+  $("#cuteOn").addEventListener("change", (e) => {
+    cute().on = e.target.checked;
+    save();
+    toast(e.target.checked ? "Repsy is back! 🐣💜" : "Repsy is taking a nap 😴");
+  });
+  $("#goalMinus").addEventListener("click", () => {
+    const c = cute();
+    c.goal = Math.max(1, c.goal - 1);
+    save();
+    renderCuteSettings();
+  });
+  $("#goalPlus").addEventListener("click", () => {
+    const c = cute();
+    c.goal = Math.min(7, c.goal + 1);
+    save();
+    renderCuteSettings();
+  });
+  $("#cuteDays").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-d]");
+    if (!b) return;
+    const c = cute();
+    const d = +b.dataset.d;
+    c.days = c.days.includes(d) ? c.days.filter((x) => x !== d) : [...c.days, d].sort();
+    save();
+    renderCuteSettings();
+  });
+  $("#cuteTime").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    cute().time = e.target.value;
+    save();
+  });
+
+  // Calendar reminders (.ics): a weekly repeating event with an alarm on each gym day
+  function buildICS() {
+    const c = cute();
+    const [hh, mm] = c.time.split(":").map(Number);
+    const start = new Date();
+    start.setHours(hh, mm, 0, 0);
+    while (!c.days.includes(start.getDay()) || start < new Date()) start.setDate(start.getDate() + 1);
+    const pad = (n) => String(n).padStart(2, "0");
+    const local = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const link = location.href.split("#")[0].split("?")[0];
+    const icsEsc = (t) => t.replace(/[\\;,]/g, (m) => "\\" + m).replace(/\n/g, "\\n");
+    const desc = icsEsc(
+      `${pick(LINES.gymTime)}\n${pick(LINES.pep)}\n\nLog your workout: ${link}`
+    );
+    const days = [...c.days].sort().map((d) => ICS_DAYS[d]).join(",");
+    return [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//RepTracker//Cute Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:reptracker-${uid()}@reptracker`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${local(start)}`,
+      "DURATION:PT1H",
+      `RRULE:FREQ=WEEKLY;BYDAY=${days}`,
+      "SUMMARY:💪 Gym time with Repsy! 🐣",
+      `DESCRIPTION:${desc}`,
+      `URL:${link}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Repsy says: it's gym o'clock! (ง •̀_•́)ง", "TRIGGER:-PT0M", "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Repsy: gym in 30 min, fill your water bottle! 💧", "TRIGGER:-PT30M", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR", "",
+    ].join("\r\n");
+  }
+  $("#addCalendar").addEventListener("click", () => {
+    if (!cute().days.length) {
+      toast("Pick at least one gym day first 🗓️");
+      return;
+    }
+    const blob = new Blob([buildICS()], { type: "text/calendar;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "repsy-gym-reminders.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Open the file to add it to your calendar 📅");
   });
 
   // ---------- Boot ----------

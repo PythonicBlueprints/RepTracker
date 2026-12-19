@@ -23,6 +23,7 @@
   <main id="app">
     <!-- LOG -->
     <section id="screen-log" class="screen active">
+      <div id="buddy" class="card buddy hidden"></div>
       <div class="card">
         <label class="field">
           <span>Date</span>
@@ -103,6 +104,33 @@
         </div>
       </div>
 
+      <h2 class="section-title">Cute reminders 💜</h2>
+      <p class="muted small">Repsy, your gym buddy, cheers you on, nudges you on gym days and throws a party when you finish.</p>
+      <div class="card col gap" id="cuteSettings">
+        <div class="row between">
+          <span>Show Repsy</span>
+          <label class="switch"><input type="checkbox" id="cuteOn" /><span></span></label>
+        </div>
+        <div class="row between">
+          <span>Weekly goal</span>
+          <div class="stepper">
+            <button type="button" id="goalMinus" aria-label="Fewer">−</button>
+            <b id="goalVal">3</b>
+            <button type="button" id="goalPlus" aria-label="More">+</button>
+          </div>
+        </div>
+        <div class="field">
+          <span>My gym days</span>
+          <div class="chips days" id="cuteDays"></div>
+        </div>
+        <label class="row between">
+          <span>Reminder time</span>
+          <input type="time" id="cuteTime" class="time-in" />
+        </label>
+        <button class="btn primary" id="addCalendar">📅 Add reminders to my calendar</button>
+        <p class="muted small" style="margin:0">Adds a repeating, cute alarm to your phone's calendar on your gym days, so you get reminded even when the app is closed. On iPhone, if nothing happens, open the site in Safari (not from the home screen icon) and tap again.</p>
+      </div>
+
       <h2 class="section-title">Your data</h2>
       <p class="muted small">Data is stored only on this device/browser. Export a backup now and then, or to move to another phone.</p>
       <div class="card col gap">
@@ -133,6 +161,7 @@
   </nav>
 
   <div id="toast" class="toast"></div>
+  <div id="celebrate" class="overlay hidden" role="dialog" aria-modal="true"></div>
 
   <script src="app.js"></script>
 </body>
