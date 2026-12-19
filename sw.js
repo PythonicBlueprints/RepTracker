@@ -1,5 +1,5 @@
 // Bump CACHE when you change any app file so phones pick up the new version.
-const CACHE = "reptracker-v1";
+const CACHE = "reptracker-v3";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
