@@ -402,3 +402,19 @@ input[type=number] { -moz-appearance: textfield; }
 .cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .cal-legend .lg-w { background: var(--accent); }
 .cal-legend .lg-b { background: #ff6fae; border-radius: 50%; }
+
+/* ---------- Top bar gear + split editor sheet ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gear-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.gear-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gear-btn.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+.field-head { display: flex; align-items: center; justify-content: space-between; }
+.field-head > span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.link.small { font-size: 13px; }
+.chip.add { background: transparent; border-style: dashed; border-color: var(--accent-2); color: var(--accent-2); }
+.overlay.sheet { align-items: flex-end; padding: 0; }
+.sheet-card { width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--surface); border: 1px solid var(--border); border-bottom: 0; border-radius: 22px 22px 0 0; padding: 18px 16px calc(20px + var(--safe-b)); animation: slideUp .25s ease; }
+.sheet-card h2 { margin: 0; font-size: 18px; }
+.sheet-card > p { margin: 6px 0 14px; }
+@keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+body.no-scroll { overflow: hidden; }

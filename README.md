@@ -6,7 +6,7 @@ A simple workout tracker that works like an app on your phone. Pick your split (
 - **Log**: pick a date, split and day. That day's exercises load for you. Enter weight × reps for each set. It shows what you did **last time** for each exercise, and has a "Copy last time" button.
 - **History**: every workout grouped by month. You can edit or delete a workout, or use **Repeat today** to load it again.
 - **Progress**: for any exercise, see your best weight, estimated 1RM (Epley formula), % change, and a chart of top weight, 1RM or volume.
-- **Splits**: edit the built-in splits or make your own. Add or rename days and set each day's exercises (one per line).
+- **Splits (on the Log tab)**: pick a split, tap **+ Custom split** to make your own, or **✏️ Edit split** to rename it, add or remove days and set each day's exercises (one per line). Other settings (units, cute reminders, backups) are behind the ⚙️ button at the top.
 - kg / lb setting, backup **export/import** (JSON), and it works **offline**.
 
 Your data is saved in your browser on your device (localStorage). Nothing is sent to a server. Export a backup to move your data to another device.
