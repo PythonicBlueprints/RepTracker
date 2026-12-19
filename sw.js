@@ -1,9 +1,9 @@
-// Bump CACHE when you change any app file so phones pick up the new version.
-const CACHE = "reptracker-v8";
-const ASSETS = ["./", "index.html", "style.css", "app.js", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
+// Bump CACHE and the ?v= numbers in index.html whenever an app file changes.
+const CACHE = "reptracker-v9";
+const ASSETS = ["./", "index.html", "style.css?v=9", "app.js?v=9", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -12,16 +12,19 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// Network first (so updates show up), falling back to cache when offline.
+// Network first, always checking with the server (not the browser's HTTP cache),
+// so the page and its code are always the same version. Falls back to the cache offline.
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
+      .catch(() => caches.match(e.request).then((r) => r || caches.match(e.request, { ignoreSearch: true })).then((r) => r || caches.match("index.html")))
   );
 });

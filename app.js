@@ -74,6 +74,12 @@
   // ---------- Utils ----------
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  // Attach a listener only if the element exists, so a mismatched page can't crash the whole app
+  const on = (sel, ev, fn, opts) => {
+    const el = $(sel);
+    if (el) el.addEventListener(ev, fn, opts);
+    else console.warn("RepTracker: missing element", sel);
+  };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const todayISO = () => {
@@ -339,7 +345,7 @@
     return true;
   }
 
-  $("#splitChips").addEventListener("click", (e) => {
+  on("#splitChips", "click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
     if (b.dataset.new) return newCustomSplit();
@@ -349,7 +355,7 @@
     renderLog();
   });
 
-  $("#dayChips").addEventListener("click", (e) => {
+  on("#dayChips", "click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
     if (b.dataset.addday) {
@@ -368,13 +374,13 @@
     renderLog();
   });
 
-  $("#logDate").addEventListener("change", (e) => {
+  on("#logDate", "change", (e) => {
     draft.date = e.target.value || todayISO();
     $("#logDateText").textContent = fmtDate(draft.date);
     saveDraft();
     renderExercises();
   });
-  $("#logNotes").addEventListener("input", (e) => {
+  on("#logNotes", "input", (e) => {
     draft.notes = e.target.value;
     saveDraft();
   });
@@ -422,14 +428,14 @@
     renderExercises();
     $(`#exerciseList input[data-ex="${i}"][data-k="${firstKey(ex.type)}"]`)?.focus();
   });
-  $("#exerciseList").addEventListener("focusin", (e) => {
+  on("#exerciseList", "focusin", (e) => {
     if (e.target.dataset.k === "name") showPicker(e.target);
   });
-  $("#exerciseList").addEventListener("focusout", (e) => {
+  on("#exerciseList", "focusout", (e) => {
     if (e.target.dataset.k === "name") setTimeout(() => document.activeElement !== pickerInput && hidePicker(), 0);
   });
 
-  $("#exerciseList").addEventListener("input", (e) => {
+  on("#exerciseList", "input", (e) => {
     const t = e.target;
     const i = +t.dataset.ex;
     if (Number.isNaN(i) || !draft.exercises[i]) return;
@@ -448,7 +454,7 @@
     saveDraft();
   });
   // After finishing a typed name: guess its type (if nothing entered yet) and refresh the "last time" hint
-  $("#exerciseList").addEventListener("change", (e) => {
+  on("#exerciseList", "change", (e) => {
     if (e.target.dataset.k !== "name") return;
     const ex = draft.exercises[+e.target.dataset.ex];
     if (ex) setType(ex, typeFor(ex.name));
@@ -456,7 +462,7 @@
     renderExercises();
   });
 
-  $("#exerciseList").addEventListener("click", (e) => {
+  on("#exerciseList", "click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const i = +b.dataset.ex;
@@ -502,7 +508,7 @@
     }
   });
 
-  $("#addExercise").addEventListener("click", () => {
+  on("#addExercise", "click", () => {
     draft.exercises.push({ name: "", type: "weights", sets: [emptySet(), emptySet(), emptySet()] });
     saveDraft();
     renderExercises();
@@ -510,7 +516,7 @@
     names[names.length - 1]?.focus();
   });
 
-  $("#clearLog").addEventListener("click", () => {
+  on("#clearLog", "click", () => {
     if (draft.exercises.length && !confirm("Clear everything you've entered?")) return;
     const keepSplit = draft.splitId;
     draft = emptyDraft();
@@ -519,14 +525,14 @@
     renderLog();
   });
 
-  $("#cancelEdit").addEventListener("click", () => {
+  on("#cancelEdit", "click", () => {
     draft = emptyDraft();
     saveDraft();
     renderLog();
     go("history");
   });
 
-  $("#saveWorkout").addEventListener("click", () => {
+  on("#saveWorkout", "click", () => {
     const exercises = draft.exercises
       .map((e) => {
         const type = e.type || "weights";
@@ -798,19 +804,19 @@
       `<p class="muted small center">Tap a workout to see every set</p>`;
   }
 
-  $("#monthNav").addEventListener("click", (e) => {
+  on("#monthNav", "click", (e) => {
     const b = e.target.closest("[data-nav]");
     if (!b || b.disabled) return;
     histMonth = shiftMonth(histMonth, +b.dataset.nav);
     renderHistory();
   });
-  $("#monthChips").addEventListener("click", (e) => {
+  on("#monthChips", "click", (e) => {
     const b = e.target.closest("[data-month]");
     if (!b) return;
     histMonth = b.dataset.month;
     renderHistory();
   });
-  $("#monthSummary").addEventListener("click", (e) => {
+  on("#monthSummary", "click", (e) => {
     if (e.target.closest("[data-weigh]")) {
       $("#bwCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
@@ -837,13 +843,13 @@
     $(`#w-${w[0]?.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  $("#monthSummary").addEventListener("change", (e) => {
+  on("#monthSummary", "change", (e) => {
     if (e.target.id === "bwDate") $("#bwDateText").textContent = fmtDate(e.target.value || todayISO());
   });
 
-  $("#historyFilter").addEventListener("change", renderHistory);
+  on("#historyFilter", "change", renderHistory);
 
-  $("#historyList").addEventListener("click", (e) => {
+  on("#historyList", "click", (e) => {
     const tg = e.target.closest("[data-toggle]");
     if (tg) {
       const id = tg.dataset.toggle;
@@ -1033,8 +1039,8 @@
     ${showPR ? `<div class="muted small center">Filled dots = new personal best</div>` : ""}`;
   }
 
-  $("#progressExercise").addEventListener("change", renderProgress);
-  $("#progressMetric").addEventListener("click", (e) => {
+  on("#progressExercise", "change", renderProgress);
+  on("#progressMetric", "click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     metric = b.dataset.m;
@@ -1099,13 +1105,13 @@
     openSplitSheet(s.id, true);
   }
 
-  $("#editSplit").addEventListener("click", () => draft.splitId && openSplitSheet(draft.splitId));
-  $("#sheetDone").addEventListener("click", closeSplitSheet);
-  $("#splitSheet").addEventListener("click", (e) => {
+  on("#editSplit", "click", () => draft.splitId && openSplitSheet(draft.splitId));
+  on("#sheetDone", "click", closeSplitSheet);
+  on("#splitSheet", "click", (e) => {
     if (e.target.id === "splitSheet") closeSplitSheet();
   });
 
-  $("#splitEditor").addEventListener("input", (e) => {
+  on("#splitEditor", "input", (e) => {
     const t = e.target;
     const split = findSplit(t.closest("[data-split]")?.dataset.split);
     if (!split) return;
@@ -1116,7 +1122,7 @@
     save();
   });
 
-  $("#splitEditor").addEventListener("click", (e) => {
+  on("#splitEditor", "click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const split = findSplit(b.closest("[data-split]").dataset.split);
@@ -1155,9 +1161,9 @@
     renderCuteSettings();
     $$("#unitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.u === state.units));
   }
-  $("#settingsBtn").addEventListener("click", () => go(current === "settings" ? "log" : "settings"));
+  on("#settingsBtn", "click", () => go(current === "settings" ? "log" : "settings"));
 
-  $("#unitSeg").addEventListener("click", (e) => {
+  on("#unitSeg", "click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     state.units = b.dataset.u;
@@ -1166,7 +1172,7 @@
     toast(`Units: ${state.units} (numbers are not converted)`);
   });
 
-  $("#exportData").addEventListener("click", () => {
+  on("#exportData", "click", () => {
     const blob = new Blob([JSON.stringify({ app: "RepTracker", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -1177,7 +1183,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  $("#importData").addEventListener("change", async (e) => {
+  on("#importData", "change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
@@ -1196,7 +1202,7 @@
     }
   });
 
-  $("#resetData").addEventListener("click", () => {
+  on("#resetData", "click", () => {
     if (!confirm("Delete ALL workouts and splits from this device? This cannot be undone.")) return;
     if (!confirm("Are you sure? Consider exporting a backup first.")) return;
     state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {}, cute: state.cute, bodyWeights: [] };
@@ -1386,7 +1392,7 @@
         </div>
       </div>`;
   }
-  $("#buddy").addEventListener("click", (e) => {
+  on("#buddy", "click", (e) => {
     if (e.target.closest("#buddyTap")) renderBuddy(true);
   });
 
@@ -1439,7 +1445,7 @@
     el.classList.remove("hidden");
     if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
   }
-  $("#celebrate").addEventListener("click", (e) => {
+  on("#celebrate", "click", (e) => {
     if (e.target.id === "celebrateClose" || e.target.id === "celebrate") $("#celebrate").classList.add("hidden");
   });
 
@@ -1454,24 +1460,24 @@
       .map((d) => `<button type="button" class="chip ${c.days.includes(d) ? "on" : ""}" data-d="${d}">${DAY_NAMES[d]}</button>`)
       .join("");
   }
-  $("#cuteOn").addEventListener("change", (e) => {
+  on("#cuteOn", "change", (e) => {
     cute().on = e.target.checked;
     save();
     toast(e.target.checked ? "Repsy is back! 🐣💜" : "Repsy is taking a nap 😴");
   });
-  $("#goalMinus").addEventListener("click", () => {
+  on("#goalMinus", "click", () => {
     const c = cute();
     c.goal = Math.max(1, c.goal - 1);
     save();
     renderCuteSettings();
   });
-  $("#goalPlus").addEventListener("click", () => {
+  on("#goalPlus", "click", () => {
     const c = cute();
     c.goal = Math.min(7, c.goal + 1);
     save();
     renderCuteSettings();
   });
-  $("#cuteDays").addEventListener("click", (e) => {
+  on("#cuteDays", "click", (e) => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
     const c = cute();
@@ -1480,7 +1486,7 @@
     save();
     renderCuteSettings();
   });
-  $("#cuteTime").addEventListener("change", (e) => {
+  on("#cuteTime", "change", (e) => {
     if (!e.target.value) return;
     cute().time = e.target.value;
     save();
@@ -1518,7 +1524,7 @@
       "END:VEVENT", ...weighInEvent(local, stamp, link), "END:VCALENDAR", "",
     ].join("\r\n");
   }
-  $("#addCalendar").addEventListener("click", () => {
+  on("#addCalendar", "click", () => {
     if (!cute().days.length) {
       toast("Pick at least one gym day first 🗓️");
       return;
@@ -1598,11 +1604,11 @@
       </div>
       ${last ? `<div class="muted small">Last weigh-in: <b>${esc(fmtBW(last))}</b> on ${fmtDate(last.date, { day: "numeric", month: "short" })}</div>` : ""}`;
   }
-  $("#weighCard").addEventListener("click", (e) => {
+  on("#weighCard", "click", (e) => {
     if (e.target.id !== "wcSave") return;
     if (saveWeight(todayISO(), $("#wcVal").value)) renderLog();
   });
-  $("#weighCard").addEventListener("keydown", (e) => {
+  on("#weighCard", "keydown", (e) => {
     if (e.key === "Enter" && e.target.id === "wcVal") $("#wcSave").click();
   });
 
@@ -1676,6 +1682,7 @@
 
   // ---------- Boot ----------
   go("log");
+  window.__repOK = true;
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
