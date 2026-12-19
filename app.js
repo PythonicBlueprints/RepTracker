@@ -161,7 +161,7 @@
   const findDay = (split, id) => split?.days.find((d) => d.id === id);
 
   // ---------- Navigation ----------
-  const TITLES = { log: "Log Workout", history: "History", progress: "Progress", settings: "Splits & Settings" };
+  const TITLES = { log: "Log Workout", history: "History", progress: "Progress", settings: "Settings" };
   let current = "log";
 
   function go(screen) {
@@ -169,6 +169,7 @@
     $$(".screen").forEach((s) => s.classList.toggle("active", s.id === "screen-" + screen));
     $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.screen === screen));
     $("#screenTitle").textContent = TITLES[screen];
+    $("#settingsBtn").classList.toggle("on", screen === "settings");
     if (screen === "log") renderLog();
     if (screen === "history") renderHistory();
     if (screen === "progress") renderProgress();
@@ -238,14 +239,15 @@
     $("#editingBanner").classList.toggle("hidden", !draft.editingId);
     $("#saveWorkout").textContent = draft.editingId ? "Update workout" : "Save workout";
 
-    $("#splitChips").innerHTML = state.splits.length
-      ? state.splits.map((s) => `<button class="chip ${s.id === draft.splitId ? "on" : ""}" data-id="${s.id}">${esc(s.name)}</button>`).join("")
-      : `<span class="empty">No splits yet — add one in the Splits tab.</span>`;
+    $("#splitChips").innerHTML =
+      state.splits.map((s) => `<button class="chip ${s.id === draft.splitId ? "on" : ""}" data-id="${s.id}">${esc(s.name)}</button>`).join("") +
+      `<button class="chip add" data-new="1">+ Custom split</button>`;
+    $("#editSplit").classList.toggle("hidden", !split);
 
     $("#dayChips").innerHTML = split
-      ? split.days.map((d) => `<button class="chip ${d.id === draft.dayId ? "on" : ""}" data-id="${d.id}">${esc(d.name)}</button>`).join("") ||
-        `<span class="empty">This split has no days yet.</span>`
-      : `<span class="empty">Pick a split first.</span>`;
+      ? split.days.map((d) => `<button class="chip ${d.id === draft.dayId ? "on" : ""}" data-id="${d.id}">${esc(d.name)}</button>`).join("") +
+        `<button class="chip add" data-addday="1">+ Day</button>`
+      : `<span class="empty">Pick a split, or make your own with + Custom split.</span>`;
 
     renderExercises();
     renderBuddy();
@@ -340,6 +342,7 @@
   $("#splitChips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
+    if (b.dataset.new) return newCustomSplit();
     draft.splitId = b.dataset.id;
     draft.dayId = null;
     saveDraft();
@@ -349,6 +352,13 @@
   $("#dayChips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (!b) return;
+    if (b.dataset.addday) {
+      const split = findSplit(draft.splitId);
+      split.days.push({ id: uid(), name: `Day ${split.days.length + 1}`, exercises: [] });
+      save();
+      openSplitSheet(split.id, true);
+      return;
+    }
     const day = findDay(findSplit(draft.splitId), b.dataset.id);
     if (!day) return;
     const prev = draft.dayId;
@@ -1031,60 +1041,77 @@
     renderProgress();
   });
 
-  // ---------- SETTINGS / SPLITS screen ----------
-  const openSplits = new Set();
+  // ---------- SPLIT EDITOR (sheet opened from the Log tab) ----------
+  let sheetSplit = null;
 
-  function renderSettings() {
-    renderCuteSettings();
-    $$("#unitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.u === state.units));
-    const el = $("#splitEditor");
-    if (!state.splits.length) {
-      el.innerHTML = `<div class="card muted">No splits. Create one below.</div>`;
-      return;
+  function openSplitSheet(id, focusLastDay = false) {
+    sheetSplit = id;
+    renderSplitEditor();
+    $("#splitSheet").classList.remove("hidden");
+    document.body.classList.add("no-scroll");
+    if (focusLastDay) {
+      const names = $$('#splitEditor [data-k="dayname"]');
+      names[names.length - 1]?.select();
     }
-    el.innerHTML = state.splits
-      .map(
-        (s) => `<details class="card split-card" data-split="${s.id}" ${openSplits.has(s.id) ? "open" : ""}>
-        <summary><span>${esc(s.name)} <span class="muted small">· ${s.days.length} days</span></span></summary>
-        <div class="split-body">
-          <label class="field"><span>Split name</span><input type="text" value="${esc(s.name)}" data-k="splitname" /></label>
-          ${s.days
-            .map(
-              (d) => `<div class="day-box" data-day="${d.id}">
-              <div class="row gap">
-                <input type="text" value="${esc(d.name)}" data-k="dayname" placeholder="Day name" />
-                <button class="icon-btn" data-act="delday" aria-label="Delete day">🗑</button>
-              </div>
-              <textarea rows="${Math.max(3, d.exercises.length + 1)}" data-k="dayex" placeholder="One exercise per line">${esc(d.exercises.join("\n"))}</textarea>
-            </div>`
-            )
-            .join("")}
-          <div class="row gap">
-            <button class="btn small ghost" data-act="addday">+ Add day</button>
-            <span class="grow"></span>
-            <button class="btn small danger" data-act="delsplit">Delete split</button>
-          </div>
-        </div>
-      </details>`
-      )
-      .join("");
+  }
+  function closeSplitSheet() {
+    $("#splitSheet").classList.add("hidden");
+    document.body.classList.remove("no-scroll");
+    sheetSplit = null;
+    renderLog();
   }
 
-  $("#splitEditor").addEventListener("toggle", (e) => {
-    const d = e.target.closest("details");
-    if (!d) return;
-    d.open ? openSplits.add(d.dataset.split) : openSplits.delete(d.dataset.split);
-  }, true);
+  function renderSplitEditor() {
+    const s = findSplit(sheetSplit);
+    if (!s) return;
+    $("#splitEditor").innerHTML = `<div class="split-body" data-split="${s.id}">
+      <label class="field"><span>Split name</span><input type="text" value="${esc(s.name)}" data-k="splitname" placeholder="e.g. My 4-Day Split" /></label>
+      ${s.days
+        .map(
+          (d, i) => `<div class="day-box" data-day="${d.id}">
+          <div class="row gap">
+            <input type="text" value="${esc(d.name)}" data-k="dayname" placeholder="Day name (e.g. Chest & Triceps)" />
+            <button class="icon-btn" data-act="dayup" ${i === 0 ? "disabled" : ""} aria-label="Move day up">↑</button>
+            <button class="icon-btn" data-act="delday" aria-label="Delete day">🗑</button>
+          </div>
+          <textarea rows="${Math.max(3, d.exercises.length + 1)}" data-k="dayex" placeholder="One exercise per line, e.g.&#10;Bench Press&#10;Incline Dumbbell Press">${esc(d.exercises.join("\n"))}</textarea>
+        </div>`
+        )
+        .join("") || `<p class="muted small">No days yet. Add your first day below.</p>`}
+      <div class="row gap">
+        <button class="btn small ghost" data-act="addday">+ Add day</button>
+        <span class="grow"></span>
+        <button class="btn small danger" data-act="delsplit">Delete split</button>
+      </div>
+    </div>`;
+  }
+
+  function newCustomSplit() {
+    const name = prompt("Name your custom split (e.g. My 4-Day Split, PPL x2):", "My Split");
+    if (name === null) return;
+    const s = { id: uid(), name: name.trim() || "My Split", days: [{ id: uid(), name: "Day 1", exercises: [] }] };
+    state.splits.push(s);
+    save();
+    draft.splitId = s.id;
+    draft.dayId = null;
+    saveDraft();
+    renderLog();
+    openSplitSheet(s.id, true);
+  }
+
+  $("#editSplit").addEventListener("click", () => draft.splitId && openSplitSheet(draft.splitId));
+  $("#sheetDone").addEventListener("click", closeSplitSheet);
+  $("#splitSheet").addEventListener("click", (e) => {
+    if (e.target.id === "splitSheet") closeSplitSheet();
+  });
 
   $("#splitEditor").addEventListener("input", (e) => {
     const t = e.target;
     const split = findSplit(t.closest("[data-split]")?.dataset.split);
     if (!split) return;
     const day = findDay(split, t.closest("[data-day]")?.dataset.day);
-    if (t.dataset.k === "splitname") {
-      split.name = t.value;
-      t.closest("details").querySelector("summary > span").firstChild.textContent = t.value + " ";
-    } else if (t.dataset.k === "dayname" && day) day.name = t.value;
+    if (t.dataset.k === "splitname") split.name = t.value.trim() || "My Split";
+    else if (t.dataset.k === "dayname" && day) day.name = t.value.trim() || "Day";
     else if (t.dataset.k === "dayex" && day) day.exercises = t.value.split("\n").map((x) => x.trim()).filter(Boolean);
     save();
   });
@@ -1093,30 +1120,42 @@
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const split = findSplit(b.closest("[data-split]").dataset.split);
+    const dayId = b.closest("[data-day]")?.dataset.day;
     if (b.dataset.act === "addday") {
       split.days.push({ id: uid(), name: `Day ${split.days.length + 1}`, exercises: [] });
+      save();
+      renderSplitEditor();
+      const names = $$('#splitEditor [data-k="dayname"]');
+      names[names.length - 1]?.select();
+      return;
+    } else if (b.dataset.act === "dayup") {
+      const i = split.days.findIndex((d) => d.id === dayId);
+      if (i > 0) [split.days[i - 1], split.days[i]] = [split.days[i], split.days[i - 1]];
     } else if (b.dataset.act === "delday") {
-      const id = b.closest("[data-day]").dataset.day;
-      const d = findDay(split, id);
+      const d = findDay(split, dayId);
       if (!confirm(`Delete day "${d.name}"? (Logged workouts are kept.)`)) return;
-      split.days = split.days.filter((x) => x.id !== id);
+      split.days = split.days.filter((x) => x.id !== dayId);
     } else if (b.dataset.act === "delsplit") {
       if (!confirm(`Delete split "${split.name}"? (Logged workouts are kept.)`)) return;
       state.splits = state.splits.filter((x) => x.id !== split.id);
+      save();
+      draft.splitId = state.splits[0]?.id || null;
+      draft.dayId = null;
+      saveDraft();
+      closeSplitSheet();
+      toast("Split deleted");
+      return;
     }
     save();
-    renderSettings();
+    renderSplitEditor();
   });
 
-  $("#addSplit").addEventListener("click", () => {
-    const name = prompt("Name your split (e.g. PPL x2, Push/Pull, 5-Day):");
-    if (!name || !name.trim()) return;
-    const s = { id: uid(), name: name.trim(), days: [{ id: uid(), name: "Day 1", exercises: [] }] };
-    state.splits.push(s);
-    openSplits.add(s.id);
-    save();
-    renderSettings();
-  });
+  // ---------- SETTINGS screen (gear button) ----------
+  function renderSettings() {
+    renderCuteSettings();
+    $$("#unitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.u === state.units));
+  }
+  $("#settingsBtn").addEventListener("click", () => go(current === "settings" ? "log" : "settings"));
 
   $("#unitSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button");

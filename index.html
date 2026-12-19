@@ -18,6 +18,9 @@
 <body>
   <header class="topbar">
     <h1 id="screenTitle">Log Workout</h1>
+    <button id="settingsBtn" class="gear-btn" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </header>
 
   <main id="app">
@@ -36,7 +39,7 @@
         </label>
 
         <div class="field">
-          <span>Split</span>
+          <div class="field-head"><span>Split</span><button type="button" class="link small" id="editSplit">✏️ Edit split</button></div>
           <div id="splitChips" class="chips"></div>
         </div>
 
@@ -92,12 +95,7 @@
 
     <!-- SPLITS / SETTINGS -->
     <section id="screen-settings" class="screen">
-      <h2 class="section-title">My splits</h2>
-      <p class="muted small">Each split has days. Each day has template exercises that load automatically when you log it.</p>
-      <div id="splitEditor"></div>
-      <button class="btn ghost full" id="addSplit">+ New split</button>
-
-      <h2 class="section-title">Settings</h2>
+      <h2 class="section-title">General</h2>
       <div class="card">
         <div class="row between">
           <span>Weight unit</span>
@@ -159,13 +157,20 @@
     <button data-screen="progress">
       <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg><span>Progress</span>
     </button>
-    <button data-screen="settings">
-      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Splits</span>
-    </button>
   </nav>
 
   <div id="toast" class="toast"></div>
   <div id="celebrate" class="overlay hidden" role="dialog" aria-modal="true"></div>
+  <div id="splitSheet" class="overlay sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-card">
+      <div class="row between">
+        <h2 id="sheetTitle">Edit split</h2>
+        <button type="button" class="btn small primary" id="sheetDone">Done</button>
+      </div>
+      <p class="muted small">Each day's exercises load automatically when you pick that day on the Log tab. One exercise per line.</p>
+      <div id="splitEditor"></div>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
