@@ -121,6 +121,7 @@
 
   let state = load();
   if (!state.exTypes) state.exTypes = {};
+  if (!Array.isArray(state.bodyWeights)) state.bodyWeights = []; // [{ id, date, v, unit, createdAt }]
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
   // Remembered choice for this exercise name, else a guess from the name
@@ -248,6 +249,7 @@
 
     renderExercises();
     renderBuddy();
+    renderWeighCard();
   }
 
   // Blur the focused field first: its blur/change handlers would otherwise
@@ -648,19 +650,14 @@
     if (sel.value !== "all") all = all.filter((w) => w.splitId === sel.value);
     all.sort(sortDesc);
 
-    if (!all.length) {
-      $("#monthNav").innerHTML = $("#monthChips").innerHTML = $("#monthSummary").innerHTML = "";
-      list.innerHTML = `<div class="empty-state"><div class="big">📅</div>No workouts logged yet.<br/>Head to the Log tab to add your first one.</div>`;
-      return;
-    }
-
-    // Months that have workouts, newest first
+    // Months that have workouts or weigh-ins, newest first (today's month always included)
     const counts = new Map();
     all.forEach((w) => counts.set(monthKey(w.date), (counts.get(monthKey(w.date)) || 0) + 1));
-    const months = [...counts.keys()];
+    const monthSet = new Set([monthKey(todayISO()), ...counts.keys(), ...state.bodyWeights.map((b) => monthKey(b.date))]);
+    const months = [...monthSet].sort().reverse();
     const newest = months[0] > monthKey(todayISO()) ? months[0] : monthKey(todayISO());
     const oldest = months[months.length - 1];
-    if (!histMonth || histMonth > newest || histMonth < oldest) histMonth = months[0];
+    if (!histMonth || histMonth > newest || histMonth < oldest) histMonth = counts.size ? [...counts.keys()][0] : months[0];
 
     const u = state.units;
     const ws = all.filter((w) => monthKey(w.date) === histMonth);
@@ -681,7 +678,7 @@
       <div class="center"><b>${esc(monthLabel(histMonth))}</b><div class="muted small">${st.count} workout${st.count === 1 ? "" : "s"}</div></div>
       <button class="icon-btn nav" data-nav="1" ${histMonth >= newest ? "disabled" : ""} aria-label="Next month">›</button>`;
     $("#monthChips").innerHTML = months
-      .map((m) => `<button class="chip ${m === histMonth ? "on" : ""}" data-month="${m}">${esc(monthLabel(m, { month: "short", year: "2-digit" }))} <span>${counts.get(m)}</span></button>`)
+      .map((m) => `<button class="chip ${m === histMonth ? "on" : ""}" data-month="${m}">${esc(monthLabel(m, { month: "short", year: "2-digit" }))} <span>${counts.get(m) || "⚖️"}</span></button>`)
       .join("");
 
     // Summary
@@ -702,33 +699,38 @@
     const lead = (first.getDay() + 6) % 7;
     const nDays = new Date(yy, mm, 0).getDate();
     const today = todayISO();
+    const bws = state.bodyWeights.filter((b) => monthKey(b.date) === histMonth).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const bwDates = new Set(bws.map((b) => b.date));
     let cal = ["M", "T", "W", "T", "F", "S", "S"].map((d) => `<div class="cal-h">${d}</div>`).join("");
     for (let i = 0; i < lead; i++) cal += `<div></div>`;
     for (let d = 1; d <= nDays; d++) {
       const iso = `${histMonth}-${String(d).padStart(2, "0")}`;
       const has = st.dates.has(iso);
-      cal += `<button class="cal-d ${has ? "has" : ""} ${iso === today ? "today" : ""}" ${has ? `data-day="${iso}"` : "disabled"}>${d}</button>`;
+      const wg = bwDates.has(iso);
+      const attr = has ? `data-day="${iso}"` : wg ? `data-weigh="${iso}"` : "disabled";
+      cal += `<button class="cal-d ${has ? "has" : ""} ${wg ? "weigh" : ""} ${iso === today ? "today" : ""}" ${attr}>${d}</button>`;
     }
 
-    $("#monthSummary").innerHTML = ws.length
+    $("#monthSummary").innerHTML = (ws.length || bws.length
       ? `<div class="card month-card">
         <div class="row between"><h3>${esc(monthLabel(histMonth, { month: "long" }))} at a glance</h3><span class="muted small">${esc(diffTxt)}</span></div>
-        <div class="stats six">
+        ${ws.length ? `<div class="stats six">
           ${tile(st.count, "Workouts")}
           ${tile(st.days, "Days trained")}
           ${tile(st.sets, "Total sets")}
           ${tile(st.vol ? `${round(st.vol, 0).toLocaleString()}<small class="muted"> ${u}</small>` : "—", "Weight lifted")}
           ${tile(st.km ? `${round(st.km, 1)}<small class="muted"> km</small>` : "—", "Cardio distance")}
           ${tile(st.mins ? `${round(st.mins, 0)}<small class="muted"> min</small>` : "—", "Cardio time")}
-        </div>
+        </div>` : ""}
         <div class="cal">${cal}</div>
-        <h4>Workout days</h4>
+        <div class="cal-legend"><span><i class="lg-w"></i>Workout</span><span><i class="lg-b"></i>Weigh-in</span></div>
+        ${ws.length ? `<h4>Workout days</h4>
         <div class="bars">${bars}</div>
         <h4>Most done exercises</h4>
         <div class="tags">${topEx}</div>
-        ${monthPRs.length ? `<h4>🏆 Personal bests this month (${monthPRs.length})</h4><ul class="pr-list">${monthPRs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+        ${monthPRs.length ? `<h4>🏆 Personal bests this month (${monthPRs.length})</h4><ul class="pr-list">${monthPRs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}` : ""}
       </div>`
-      : "";
+      : "") + bwCardHTML(bws);
 
     if (!ws.length) {
       list.innerHTML = `<div class="empty-state"><div class="big">🌙</div>No workouts in ${esc(monthLabel(histMonth))}.</div>`;
@@ -799,12 +801,34 @@
     renderHistory();
   });
   $("#monthSummary").addEventListener("click", (e) => {
+    if (e.target.closest("[data-weigh]")) {
+      $("#bwCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const del = e.target.closest("[data-bwdel]");
+    if (del) {
+      const b = state.bodyWeights.find((x) => x.id === del.dataset.bwdel);
+      if (b && confirm(`Delete weigh-in on ${fmtDate(b.date)}?`)) {
+        state.bodyWeights = state.bodyWeights.filter((x) => x.id !== b.id);
+        save();
+        renderHistory();
+      }
+      return;
+    }
+    if (e.target.id === "bwSave") {
+      if (saveWeight($("#bwDate").value || todayISO(), $("#bwVal").value)) renderHistory();
+      return;
+    }
     const b = e.target.closest("[data-day]");
     if (!b) return;
     const w = state.workouts.filter((x) => x.date === b.dataset.day).sort(sortDesc);
     w.forEach((x) => histOpen.add(x.id));
     renderHistory();
     $(`#w-${w[0]?.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  $("#monthSummary").addEventListener("change", (e) => {
+    if (e.target.id === "bwDate") $("#bwDateText").textContent = fmtDate(e.target.value || todayISO());
   });
 
   $("#historyFilter").addEventListener("change", renderHistory);
@@ -885,15 +909,22 @@
     const names = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
     const prev = sel.value;
 
-    if (!names.length) {
+    const nBW = state.bodyWeights.length;
+    if (!names.length && !nBW) {
+      $("#progressMetric").innerHTML = "";
       sel.innerHTML = `<option>No exercises logged yet</option>`;
       $("#progressStats").innerHTML = "";
       $("#progressChart").innerHTML = `<div class="empty-state"><div class="big">📈</div>Log some workouts and your progress will show up here.</div>`;
       $("#progressSessions").innerHTML = "";
       return;
     }
-    sel.innerHTML = names.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.n})</option>`).join("");
-    if (names.some((c) => c.name === prev)) sel.value = prev;
+    sel.innerHTML =
+      (nBW ? `<option value="__bw__">⚖️ Body weight (${nBW})</option>` : "") +
+      names.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.n})</option>`).join("");
+    if (prev === "__bw__" && nBW) sel.value = "__bw__";
+    else if (names.some((c) => c.name === prev)) sel.value = prev;
+    else if (names.length) sel.value = names[0].name;
+    if (sel.value === "__bw__") return renderBWProgress();
 
     const u = state.units;
     const all = exerciseHistory(sel.value);
@@ -936,7 +967,8 @@
         .join("");
   }
 
-  function drawChart(hist, key) {
+  function drawChart(hist, key, opts = {}) {
+    const showPR = opts.pr !== false;
     const el = $("#progressChart");
     const pts = hist.map((h) => ({ x: h.date, y: h[key] }));
     if (pts.length < 2) {
@@ -972,7 +1004,7 @@
     let best = -Infinity;
     const dots = pts
       .map((p, i) => {
-        const pr = p.y > best;
+        const pr = showPR && p.y > best;
         if (pr) best = p.y;
         return `<circle class="dot ${pr ? "pr" : ""}" cx="${X(i)}" cy="${Y(p.y)}" r="4"><title>${fmtDate(p.x)}: ${round(p.y)}</title></circle>`;
       })
@@ -988,7 +1020,7 @@
       ${dots}
       <text class="lbl" x="${X(pts.length - 1)}" y="${Y(lastP.y) - 10}" text-anchor="end">${round(lastP.y)}</text>
     </svg>
-    <div class="muted small center">Filled dots = new personal best</div>`;
+    ${showPR ? `<div class="muted small center">Filled dots = new personal best</div>` : ""}`;
   }
 
   $("#progressExercise").addEventListener("change", renderProgress);
@@ -1114,7 +1146,7 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.splits) || !Array.isArray(d.workouts)) throw new Error("bad file");
       if (!confirm(`Import ${d.workouts.length} workouts and ${d.splits.length} splits? This replaces your current data.`)) return;
-      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts, exTypes: d.exTypes || {}, cute: d.cute };
+      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts, exTypes: d.exTypes || {}, cute: d.cute, bodyWeights: Array.isArray(d.bodyWeights) ? d.bodyWeights : [] };
       save();
       draft = emptyDraft();
       saveDraft();
@@ -1128,7 +1160,7 @@
   $("#resetData").addEventListener("click", () => {
     if (!confirm("Delete ALL workouts and splits from this device? This cannot be undone.")) return;
     if (!confirm("Are you sure? Consider exporting a backup first.")) return;
-    state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {}, cute: state.cute };
+    state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {}, cute: state.cute, bodyWeights: [] };
     save();
     draft = emptyDraft();
     saveDraft();
@@ -1253,6 +1285,11 @@
       "Weekly goal smashed! 🎉 You're a superstar ⭐",
       "{c} workouts this week! You're unstoppable 🚀💜",
     ],
+    weigh: [
+      "⚖️ It's Saturday weigh-in day! Hop on the scale and tell me 🐣",
+      "Weigh-in time! ⚖️ Numbers don't define you, they just help us track 💜",
+      "Psst… weekly weigh-in! Morning, before breakfast works best ☀️⚖️",
+    ],
     rest: ["Rest days are part of the plan too. Stretch and smile 🧘", "No gym today? Take a walk and enjoy the sunshine 🌤️"],
     morning: ["Good morning, sunshine! ☀️", "Rise and shine, champ! 🌅"],
     afternoon: ["Good afternoon, strong bean! 🌱"],
@@ -1280,6 +1317,7 @@
     const vars = { n: since, c: thisWeek };
 
     if (tapped) return { mood: pick(["happy", "excited", "calm"]), text: pick(LINES.pep) };
+    if (weighDue()) return { mood: "excited", text: pick(LINES.weigh) };
     if (since === null) return { mood: "excited", text: pick(LINES.first) };
     if (doneToday) return { mood: "happy", text: fill(pick(thisWeek >= c.goal ? [...LINES.doneToday, ...LINES.goalMet] : LINES.doneToday), vars) };
     if (since >= 4) return { mood: "sad", text: fill(pick(LINES.miss), vars) };
@@ -1438,7 +1476,7 @@
       `URL:${link}`,
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Repsy says: it's gym o'clock! (ง •̀_•́)ง", "TRIGGER:-PT0M", "END:VALARM",
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Repsy: gym in 30 min, fill your water bottle! 💧", "TRIGGER:-PT30M", "END:VALARM",
-      "END:VEVENT", "END:VCALENDAR", "",
+      "END:VEVENT", ...weighInEvent(local, stamp, link), "END:VCALENDAR", "",
     ].join("\r\n");
   }
   $("#addCalendar").addEventListener("click", () => {
@@ -1456,6 +1494,146 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast("Open the file to add it to your calendar 📅");
   });
+
+  // ---------- WEEKLY WEIGH-IN (every Saturday) ----------
+  const WEIGH_DAY = 6; // Saturday
+  const weekRange = (d = new Date()) => {
+    const s = startOfWeek(d);
+    const e = new Date(s);
+    e.setDate(e.getDate() + 7);
+    return [isoOf(s), isoOf(e)];
+  };
+  const bwSorted = () => [...state.bodyWeights].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
+  function bwThisWeek() {
+    const [from, to] = weekRange();
+    return state.bodyWeights.find((b) => b.date >= from && b.date < to) || null;
+  }
+  // Due on Saturday, and still on Sunday if Saturday was missed
+  const weighDue = () => [WEIGH_DAY, 0].includes(new Date().getDay()) && !bwThisWeek();
+  const fmtBW = (b) => `${round(b.v, 1)} ${b.unit}`;
+  function bwChange(b) {
+    const list = bwSorted();
+    const i = list.findIndex((x) => x.id === b.id);
+    const prev = i > 0 ? list[i - 1] : null;
+    if (!prev || prev.unit !== b.unit) return "";
+    const d = round(b.v - prev.v, 1);
+    return d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : "±0";
+  }
+
+  function saveWeight(date, value) {
+    const v = parseFloat(value);
+    if (!Number.isFinite(v) || v <= 0 || v > 700) {
+      toast("Please enter your weight 🐣");
+      return null;
+    }
+    let b = state.bodyWeights.find((x) => x.date === date);
+    if (b) Object.assign(b, { v, unit: state.units });
+    else {
+      b = { id: uid(), date, v, unit: state.units, createdAt: Date.now() };
+      state.bodyWeights.push(b);
+    }
+    save();
+    const ch = bwChange(b);
+    toast(`Weigh-in saved ⚖️💜${ch ? ` ${ch} ${b.unit}` : ""}`);
+    return b;
+  }
+
+  function renderWeighCard() {
+    const el = $("#weighCard");
+    const due = weighDue();
+    el.classList.toggle("hidden", !due);
+    if (!due) return;
+    const [from, to] = weekRange();
+    const end = new Date(to + "T00:00:00");
+    end.setDate(end.getDate() - 1);
+    const last = bwSorted().pop();
+    el.innerHTML = `
+      <div class="row gap"><span class="weigh-ico">⚖️</span><div>
+        <b>Weekly weigh-in</b>
+        <div class="muted small">${new Date().getDay() === WEIGH_DAY ? "It's Saturday!" : "You missed Saturday, no worries!"} Log your weight for this week (${fmtDate(from, { day: "numeric", month: "short" })} – ${fmtDate(isoOf(end), { day: "numeric", month: "short" })}).</div>
+      </div></div>
+      <div class="row gap weigh-row">
+        <input type="number" id="wcVal" inputmode="decimal" step="0.1" min="0" placeholder="${last ? round(last.v, 1) : "0.0"}" aria-label="Body weight" />
+        <span class="muted">${state.units}</span>
+        <button class="btn primary" id="wcSave">Save</button>
+      </div>
+      ${last ? `<div class="muted small">Last weigh-in: <b>${esc(fmtBW(last))}</b> on ${fmtDate(last.date, { day: "numeric", month: "short" })}</div>` : ""}`;
+  }
+  $("#weighCard").addEventListener("click", (e) => {
+    if (e.target.id !== "wcSave") return;
+    if (saveWeight(todayISO(), $("#wcVal").value)) renderLog();
+  });
+  $("#weighCard").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "wcVal") $("#wcSave").click();
+  });
+
+  function bwCardHTML(bws) {
+    const monthDiff = bws.length > 1 && bws[0].unit === bws[bws.length - 1].unit ? round(bws[0].v - bws[bws.length - 1].v, 1) : null;
+    const rows = bws
+      .map((b) => {
+        const ch = bwChange(b);
+        return `<li><span>${fmtDate(b.date, { weekday: "short", day: "numeric", month: "short" })}</span><b>${esc(fmtBW(b))}</b>
+          <span class="bw-ch ${ch.startsWith("▲") ? "up" : ch.startsWith("▼") ? "down" : ""}">${ch}</span>
+          <button class="icon-btn" data-bwdel="${b.id}" aria-label="Delete weigh-in">×</button></li>`;
+      })
+      .join("");
+    const today = todayISO();
+    return `<div class="card bw-card" id="bwCard">
+      <div class="row between"><h3>⚖️ Body weight</h3>${
+        monthDiff != null ? `<span class="muted small">This month: ${monthDiff > 0 ? "▲ " + monthDiff : monthDiff < 0 ? "▼ " + -monthDiff : "±0"} ${bws[0].unit}</span>` : ""
+      }</div>
+      ${rows ? `<ul class="bw-list">${rows}</ul>` : `<p class="muted small">No weigh-ins in ${esc(monthLabel(histMonth, { month: "long" }))} yet. Repsy reminds you every Saturday ⚖️</p>`}
+      <div class="bw-add">
+        <div class="date-wrap"><span id="bwDateText">${fmtDate(today)}</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <input type="date" id="bwDate" value="${today}" aria-label="Weigh-in date" /></div>
+        <div class="row gap">
+          <input type="number" id="bwVal" inputmode="decimal" step="0.1" min="0" placeholder="Weight (${state.units})" aria-label="Body weight" />
+          <button class="btn primary" id="bwSave">Log weight</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderBWProgress() {
+    $("#progressMetric").innerHTML = "";
+    const list = bwSorted();
+    const unit = list[list.length - 1].unit;
+    const same = list.filter((b) => b.unit === unit);
+    const hist = same.map((b) => ({ date: b.date, createdAt: b.createdAt, bw: b.v }));
+    const cur = same[same.length - 1].v;
+    const change = round(cur - same[0].v, 1);
+    const tile = (v, l) => `<div class="stat"><div class="v">${v}<small class="muted"> ${unit}</small></div><div class="l">${l}</div></div>`;
+    $("#progressStats").innerHTML =
+      tile(round(cur, 1), "Current") +
+      tile(`${change > 0 ? "+" : ""}${change}`, "Since start") +
+      tile(`${round(Math.min(...same.map((b) => b.v)), 1)}–${round(Math.max(...same.map((b) => b.v)), 1)}`, "Range");
+    drawChart(hist, "bw", { pr: false });
+    $("#progressSessions").innerHTML =
+      `<h2 class="section-title">Weigh-ins</h2>` +
+      [...same].reverse()
+        .map((b) => `<div class="card"><div class="row between"><b>${fmtDate(b.date)}</b><span>${esc(fmtBW(b))} <span class="muted small">${bwChange(b)}</span></span></div></div>`)
+        .join("");
+  }
+
+  function weighInEvent(local, stamp, link) {
+    const d = new Date();
+    d.setHours(8, 0, 0, 0);
+    while (d.getDay() !== WEIGH_DAY || d < new Date()) d.setDate(d.getDate() + 1);
+    return [
+      "BEGIN:VEVENT",
+      `UID:reptracker-weighin-${uid()}@reptracker`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${local(d)}`,
+      "DURATION:PT15M",
+      "RRULE:FREQ=WEEKLY;BYDAY=SA",
+      "SUMMARY:⚖️ Weigh-in day with Repsy! 🐣",
+      `DESCRIPTION:Hop on the scale before breakfast and log it for this week 💜\\n\\n${link}`,
+      `URL:${link}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Repsy: it's Saturday weigh-in time! ⚖️", "TRIGGER:-PT0M", "END:VALARM",
+      "END:VEVENT",
+    ];
+  }
 
   // ---------- Boot ----------
   go("log");
