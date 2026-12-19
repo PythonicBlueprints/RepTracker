@@ -566,6 +566,7 @@
       createdAt: Date.now(),
     };
     const prs = findPRs(record);
+    progressFocus = record.exercises[0]?.name || null;
     if (draft.editingId) {
       const idx = state.workouts.findIndex((w) => w.id === draft.editingId);
       if (idx >= 0) {
@@ -890,6 +891,7 @@
 
   // ---------- PROGRESS screen ----------
   let metric = "weight";
+  let progressFocus = null; // exercise from the latest save, shown first on Progress
 
   function exerciseHistory(name) {
     const key = norm(name);
@@ -917,12 +919,14 @@
     state.workouts.forEach((w) =>
       w.exercises.forEach((e) => {
         const k = norm(e.name);
-        const c = counts.get(k) || { name: e.name, n: 0 };
+        const c = counts.get(k) || { name: e.name, n: 0, last: "" };
         c.n++;
+        if (w.date >= c.last) c.last = w.date;
         counts.set(k, c);
       })
     );
-    const names = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    // Most recently logged first
+    const names = [...counts.values()].sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : b.n - a.n));
     const prev = sel.value;
 
     const nBW = state.bodyWeights.length;
@@ -932,20 +936,27 @@
       $("#progressStats").innerHTML = "";
       $("#progressChart").innerHTML = `<div class="empty-state"><div class="big">📈</div>Log some workouts and your progress will show up here.</div>`;
       $("#progressSessions").innerHTML = "";
+      $("#progressAll").innerHTML = "";
       return;
     }
     sel.innerHTML =
       (nBW ? `<option value="__bw__">⚖️ Body weight (${nBW})</option>` : "") +
       names.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.n})</option>`).join("");
-    if (prev === "__bw__" && nBW) sel.value = "__bw__";
+    const focus = progressFocus && names.find((c) => norm(c.name) === norm(progressFocus));
+    progressFocus = null;
+    if (focus) sel.value = focus.name;
+    else if (prev === "__bw__" && nBW) sel.value = "__bw__";
     else if (names.some((c) => c.name === prev)) sel.value = prev;
     else if (names.length) sel.value = names[0].name;
+    renderAllExercises(names, sel.value);
     if (sel.value === "__bw__") return renderBWProgress();
 
     const u = state.units;
     const all = exerciseHistory(sel.value);
-    const type = all[all.length - 1].type; // chart the exercise as it's logged now
-    const hist = all.filter((h) => h.type === type);
+    const loggedType = all[all.length - 1].type; // chart the exercise as it's logged now
+    const hist = all.filter((h) => h.type === loggedType);
+    // Weights exercise logged with reps only (no weight typed): track it by reps
+    const type = loggedType === "weights" && hist.every((h) => h.weight === 0) ? "bodyweight" : loggedType;
     const METRICS = {
       weights: [["weight", "Top weight"], ["e1rm", "Est. 1RM"], ["volume", "Volume"]],
       bodyweight: [["maxReps", "Best set"], ["reps", "Total reps"]],
@@ -988,7 +999,7 @@
     const el = $("#progressChart");
     const pts = hist.map((h) => ({ x: h.date, y: h[key] }));
     if (pts.length < 2) {
-      el.innerHTML = `<div class="empty-state">Log this exercise at least twice to see a chart.</div>`;
+      el.innerHTML = `<div class="empty-state"><div class="big">🌱</div>1 session logged so far. Log it again and your progress line will appear here 📈</div>`;
       return;
     }
     const W = 600, H = 220, P = { l: 40, r: 14, t: 18, b: 26 };
@@ -1039,6 +1050,38 @@
     ${showPR ? `<div class="muted small center">Filled dots = new personal best</div>` : ""}`;
   }
 
+
+  // Overview of every exercise: latest session, best, and trend vs the previous session
+  function renderAllExercises(names, selected) {
+    const u = state.units;
+    const rows = names
+      .map((c) => {
+        const all = exerciseHistory(c.name);
+        const lt = all[all.length - 1].type;
+        const hist = all.filter((h) => h.type === lt);
+        const type = lt === "weights" && hist.every((h) => h.weight === 0) ? "bodyweight" : lt;
+        const key = type === "cardio" ? "dist" : type === "bodyweight" ? "maxReps" : "weight";
+        const unit = type === "cardio" ? "km" : type === "bodyweight" ? "reps" : u;
+        const last = hist[hist.length - 1], prev = hist[hist.length - 2];
+        const best = Math.max(...hist.map((h) => h[key]));
+        const d = prev ? round(last[key] - prev[key], 2) : null;
+        const trend = d == null ? `<span class="trend new">New</span>` : d > 0 ? `<span class="trend up">▲ ${d}</span>` : d < 0 ? `<span class="trend down">▼ ${-d}</span>` : `<span class="trend same">＝</span>`;
+        return `<button class="ex-row ${c.name === selected ? "on" : ""}" data-ex-name="${esc(c.name)}">
+          <div class="ex-row-main"><b>${esc(c.name)}</b>
+            <span class="muted small">${hist.length} session${hist.length === 1 ? "" : "s"} · last ${fmtDate(last.date, { day: "numeric", month: "short" })} · best ${round(best, 2)} ${unit}</span></div>
+          <div class="ex-row-val"><b>${round(last[key], 2)}<small class="muted"> ${unit}</small></b>${trend}</div>
+        </button>`;
+      })
+      .join("");
+    $("#progressAll").innerHTML = `<h2 class="section-title">All exercises (${names.length})</h2><div class="card ex-rows">${rows}</div>`;
+  }
+  on("#progressAll", "click", (e) => {
+    const b = e.target.closest("[data-ex-name]");
+    if (!b) return;
+    $("#progressExercise").value = b.dataset.exName;
+    renderProgress();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
   on("#progressExercise", "change", renderProgress);
   on("#progressMetric", "click", (e) => {
     const b = e.target.closest("button");
