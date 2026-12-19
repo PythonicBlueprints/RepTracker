@@ -332,3 +332,52 @@ input[type=number] { -moz-appearance: textfield; }
 .chips.days .chip { padding: 8px 11px; }
 .time-in { width: auto !important; min-width: 110px; color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) { .repsy, .repsy .bar, .boing svg, .confetti span, .celebrate-card { animation: none !important; } }
+
+/* ---------- History: month view ---------- */
+.month-nav { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px; }
+.month-nav b { font-size: 18px; }
+.month-nav .nav { font-size: 28px; width: 44px; height: 44px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.month-nav .nav:disabled { opacity: .3; }
+.month-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.month-chips::-webkit-scrollbar { display: none; }
+.month-chips .chip { flex: none; padding: 6px 12px; font-size: 13px; }
+.month-chips .chip span { opacity: .7; font-size: 12px; margin-left: 2px; }
+.month-card h3 { margin: 0; font-size: 16px; }
+.month-card h4 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.stats.six { grid-template-columns: repeat(3, 1fr); margin: 12px 0 0; }
+.stats.six .stat { background: var(--surface-2); padding: 10px; }
+.stats.six .v { font-size: 18px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 14px; text-align: center; }
+.cal-h { font-size: 11px; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
+.cal-d { aspect-ratio: 1; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--muted); font-size: 13px; padding: 0; }
+.cal-d.has { background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+.cal-d.today { outline: 2px solid var(--accent-2); outline-offset: -2px; color: var(--text); }
+.cal-d:disabled { cursor: default; }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; align-items: center; gap: 8px; font-size: 14px; }
+.bar-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 10px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.pr-list li { padding: 2px 0; }
+.w-card { padding: 0; overflow: hidden; }
+.w-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; background: none; border: 0; text-align: left; cursor: pointer; }
+.w-head-main { flex: 1; min-width: 0; }
+.date-badge { flex: none; width: 48px; height: 52px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.date-badge b { font-size: 19px; }
+.date-badge span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.chev { color: var(--muted); font-size: 22px; transition: transform .15s; }
+.w-card.open .chev { transform: rotate(90deg); }
+.w-card .w-ex { margin: 0; padding: 0 14px 10px; }
+.w-detail { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ex-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.ex-block ol { margin: 6px 0 4px; padding-left: 22px; font-size: 14px; }
+.ex-block li { padding: 2px 0; }
+.ex-block li::marker { color: var(--muted); font-size: 12px; }
+.type-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(124, 92, 255, .18); color: var(--accent-2); }
+.type-badge.cardio { background: rgba(47, 191, 113, .15); color: var(--good); }
+.type-badge.bodyweight { background: rgba(255, 179, 92, .15); color: #ffb35c; }
+.pr-chip { color: #ffb35c; font-weight: 600; }
+.w-detail .pr-box { margin: 0; }
+.w-detail .w-actions { margin-top: 0; }

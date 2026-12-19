@@ -572,6 +572,69 @@
     return w.exercises.reduce((t, e) => t + e.sets.reduce((s, x) => s + num(x.w) * num(x.r), 0), 0);
   }
 
+  // Month view state
+  let histMonth = null; // "YYYY-MM"
+  const histOpen = new Set(); // expanded workout ids
+  const monthKey = (iso) => iso.slice(0, 7);
+  const monthLabel = (key, opts = { month: "long", year: "numeric" }) => fmtDate(key + "-01", opts);
+  const shiftMonth = (key, n) => {
+    const [y, m] = key.split("-").map(Number);
+    const d = new Date(y, m - 1 + n, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+  const sortDesc = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);
+
+  // Personal bests per workout, checked against everything logged before it
+  function prsByWorkout() {
+    const best = new Map();
+    const out = new Map();
+    const asc = [...state.workouts].sort((a, b) => -sortDesc(a, b));
+    for (const w of asc) {
+      const list = [];
+      for (const ex of w.exercises) {
+        const type = exType(ex);
+        const k = norm(ex.name) + "|" + type;
+        const v =
+          type === "cardio" ? ex.sets.reduce((t, s) => t + num(s.d), 0)
+          : type === "bodyweight" ? Math.max(0, ...ex.sets.map((s) => num(s.r)))
+          : Math.max(0, ...ex.sets.map((s) => num(s.w)));
+        if (best.has(k) && v > best.get(k) && v > 0) {
+          const unit = type === "cardio" ? "km" : type === "bodyweight" ? "reps" : state.units;
+          list.push({ name: ex.name, v, date: w.date, text: `${ex.name} · ${round(v, 2)} ${unit}` });
+        }
+        if (!best.has(k) || v > best.get(k)) best.set(k, v);
+      }
+      out.set(w.id, list);
+    }
+    return out;
+  }
+
+  function monthStats(ws) {
+    const days = new Set(ws.map((w) => w.date));
+    let sets = 0, vol = 0, km = 0, mins = 0;
+    const byDay = new Map(), byEx = new Map();
+    for (const w of ws) {
+      const dk = w.dayName || "Workout";
+      byDay.set(dk, (byDay.get(dk) || 0) + 1);
+      for (const e of w.exercises) {
+        sets += e.sets.length;
+        byEx.set(e.name, (byEx.get(e.name) || 0) + 1);
+        if (exType(e) === "cardio") e.sets.forEach((x) => ((km += num(x.d)), (mins += num(x.t))));
+        else if (exType(e) === "weights") e.sets.forEach((x) => (vol += num(x.w) * num(x.r)));
+      }
+    }
+    return { count: ws.length, days: days.size, sets, vol, km, mins, byDay, byEx, dates: days };
+  }
+
+  function setLine(s, type, u) {
+    if (type === "cardio") {
+      const sp = num(s.s) || calcSpeed(s.t, s.d);
+      return [num(s.t) && `${num(s.t)} min`, num(s.d) && `${num(s.d)} km`, sp && `${sp} km/h`].filter(Boolean).join(" · ") || "—";
+    }
+    if (type === "bodyweight") return `${num(s.r)} reps`;
+    return num(s.w) ? `${num(s.w)} ${u} × ${num(s.r)}` : `${num(s.r)} reps`;
+  }
+
   function renderHistory() {
     const sel = $("#historyFilter");
     const prevVal = sel.value || "all";
@@ -581,50 +644,179 @@
     sel.value = [...sel.options].some((o) => o.value === prevVal) ? prevVal : "all";
 
     const list = $("#historyList");
-    let ws = [...state.workouts];
-    if (sel.value !== "all") ws = ws.filter((w) => w.splitId === sel.value);
-    ws.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+    let all = [...state.workouts];
+    if (sel.value !== "all") all = all.filter((w) => w.splitId === sel.value);
+    all.sort(sortDesc);
 
-    if (!ws.length) {
+    if (!all.length) {
+      $("#monthNav").innerHTML = $("#monthChips").innerHTML = $("#monthSummary").innerHTML = "";
       list.innerHTML = `<div class="empty-state"><div class="big">📅</div>No workouts logged yet.<br/>Head to the Log tab to add your first one.</div>`;
       return;
     }
 
+    // Months that have workouts, newest first
+    const counts = new Map();
+    all.forEach((w) => counts.set(monthKey(w.date), (counts.get(monthKey(w.date)) || 0) + 1));
+    const months = [...counts.keys()];
+    const newest = months[0] > monthKey(todayISO()) ? months[0] : monthKey(todayISO());
+    const oldest = months[months.length - 1];
+    if (!histMonth || histMonth > newest || histMonth < oldest) histMonth = months[0];
+
     const u = state.units;
-    let html = "";
-    let lastMonth = "";
-    for (const w of ws) {
-      const month = fmtDate(w.date, { month: "long", year: "numeric" });
-      if (month !== lastMonth) {
-        html += `<div class="date-head">${esc(month)}</div>`;
-        lastMonth = month;
-      }
-      const totalSets = w.exercises.reduce((t, e) => t + e.sets.length, 0);
-      const vol = workoutVolume(w);
-      const km = w.exercises.filter((e) => exType(e) === "cardio").reduce((t, e) => t + e.sets.reduce((a, x) => a + num(x.d), 0), 0);
-      html += `<div class="card w-card">
-        <div class="w-title">
-          <h3>${esc(w.dayName)}</h3>
-          <span class="tag">${esc(w.splitName)}</span>
-        </div>
-        <div class="muted small">${fmtDate(w.date)} · ${w.exercises.length} exercises · ${totalSets} sets${vol ? ` · ${round(vol, 0).toLocaleString()} ${u} volume` : ""}${km ? ` · ${round(km, 2)} km cardio` : ""}</div>
-        <ul class="w-ex">
-          ${w.exercises.map((e) => `<li><span>${esc(e.name)}</span><span>${esc(setsSummary(e.sets, u, exType(e)))}</span></li>`).join("")}
-        </ul>
-        ${w.notes ? `<div class="w-notes">“${esc(w.notes)}”</div>` : ""}
-        <div class="w-actions">
-          <button class="btn small ghost" data-act="edit" data-id="${w.id}">Edit</button>
-          <button class="btn small ghost" data-act="repeat" data-id="${w.id}">Repeat today</button>
-          <button class="btn small danger" data-act="del" data-id="${w.id}">Delete</button>
-        </div>
-      </div>`;
+    const ws = all.filter((w) => monthKey(w.date) === histMonth);
+    const st = monthStats(ws);
+    const prevSt = monthStats(all.filter((w) => monthKey(w.date) === shiftMonth(histMonth, -1)));
+    const prs = prsByWorkout();
+    // Best record per exercise this month
+    const prMap = new Map();
+    ws.flatMap((w) => prs.get(w.id) || []).forEach((p) => {
+      const cur = prMap.get(p.name);
+      if (!cur || p.v > cur.v) prMap.set(p.name, p);
+    });
+    const monthPRs = [...prMap.values()].map((p) => `${p.text} (${fmtDate(p.date, { day: "numeric", month: "short" })})`);
+
+    // Month navigation
+    $("#monthNav").innerHTML = `
+      <button class="icon-btn nav" data-nav="-1" ${histMonth <= oldest ? "disabled" : ""} aria-label="Previous month">‹</button>
+      <div class="center"><b>${esc(monthLabel(histMonth))}</b><div class="muted small">${st.count} workout${st.count === 1 ? "" : "s"}</div></div>
+      <button class="icon-btn nav" data-nav="1" ${histMonth >= newest ? "disabled" : ""} aria-label="Next month">›</button>`;
+    $("#monthChips").innerHTML = months
+      .map((m) => `<button class="chip ${m === histMonth ? "on" : ""}" data-month="${m}">${esc(monthLabel(m, { month: "short", year: "2-digit" }))} <span>${counts.get(m)}</span></button>`)
+      .join("");
+
+    // Summary
+    const diff = st.count - prevSt.count;
+    const diffTxt = prevSt.count || st.count ? (diff > 0 ? `▲ ${diff} vs last month` : diff < 0 ? `▼ ${-diff} vs last month` : "same as last month") : "";
+    const tile = (v, l) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+    const maxDay = Math.max(1, ...st.byDay.values());
+    const bars = [...st.byDay.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([n, c]) => `<div class="bar-row"><span>${esc(n)}</span><div class="bar"><i style="width:${(c / maxDay) * 100}%"></i></div><b>${c}×</b></div>`)
+      .join("");
+    const topEx = [...st.byEx.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([n, c]) => `<span class="tag">${esc(n)} · ${c}×</span>`).join(" ");
+
+    // Mini calendar (Mon–Sun)
+    const [yy, mm] = histMonth.split("-").map(Number);
+    const first = new Date(yy, mm - 1, 1);
+    const lead = (first.getDay() + 6) % 7;
+    const nDays = new Date(yy, mm, 0).getDate();
+    const today = todayISO();
+    let cal = ["M", "T", "W", "T", "F", "S", "S"].map((d) => `<div class="cal-h">${d}</div>`).join("");
+    for (let i = 0; i < lead; i++) cal += `<div></div>`;
+    for (let d = 1; d <= nDays; d++) {
+      const iso = `${histMonth}-${String(d).padStart(2, "0")}`;
+      const has = st.dates.has(iso);
+      cal += `<button class="cal-d ${has ? "has" : ""} ${iso === today ? "today" : ""}" ${has ? `data-day="${iso}"` : "disabled"}>${d}</button>`;
     }
-    list.innerHTML = html;
+
+    $("#monthSummary").innerHTML = ws.length
+      ? `<div class="card month-card">
+        <div class="row between"><h3>${esc(monthLabel(histMonth, { month: "long" }))} at a glance</h3><span class="muted small">${esc(diffTxt)}</span></div>
+        <div class="stats six">
+          ${tile(st.count, "Workouts")}
+          ${tile(st.days, "Days trained")}
+          ${tile(st.sets, "Total sets")}
+          ${tile(st.vol ? `${round(st.vol, 0).toLocaleString()}<small class="muted"> ${u}</small>` : "—", "Weight lifted")}
+          ${tile(st.km ? `${round(st.km, 1)}<small class="muted"> km</small>` : "—", "Cardio distance")}
+          ${tile(st.mins ? `${round(st.mins, 0)}<small class="muted"> min</small>` : "—", "Cardio time")}
+        </div>
+        <div class="cal">${cal}</div>
+        <h4>Workout days</h4>
+        <div class="bars">${bars}</div>
+        <h4>Most done exercises</h4>
+        <div class="tags">${topEx}</div>
+        ${monthPRs.length ? `<h4>🏆 Personal bests this month (${monthPRs.length})</h4><ul class="pr-list">${monthPRs.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+      </div>`
+      : "";
+
+    if (!ws.length) {
+      list.innerHTML = `<div class="empty-state"><div class="big">🌙</div>No workouts in ${esc(monthLabel(histMonth))}.</div>`;
+      return;
+    }
+
+    // Workouts in this month
+    list.innerHTML =
+      `<h2 class="section-title">Workouts</h2>` +
+      ws
+        .map((w) => {
+          const open = histOpen.has(w.id);
+          const totalSets = w.exercises.reduce((t, e) => t + e.sets.length, 0);
+          const vol = workoutVolume(w);
+          const km = w.exercises.filter((e) => exType(e) === "cardio").reduce((t, e) => t + e.sets.reduce((a, x) => a + num(x.d), 0), 0);
+          const wPRs = prs.get(w.id) || [];
+          const meta = [`${w.exercises.length} exercise${w.exercises.length === 1 ? "" : "s"}`, `${totalSets} sets`, vol && `${round(vol, 0).toLocaleString()} ${u}`, km && `${round(km, 2)} km`]
+            .filter(Boolean).join(" · ");
+          const d = new Date(w.date + "T00:00:00");
+          const body = open
+            ? `<div class="w-detail">
+                ${w.exercises
+                  .map((e) => {
+                    const type = exType(e);
+                    const exVol = type === "weights" ? e.sets.reduce((t, x) => t + num(x.w) * num(x.r), 0) : 0;
+                    return `<div class="ex-block">
+                      <div class="row between"><b>${esc(e.name)}</b><span class="type-badge ${type}">${TYPES[type]}</span></div>
+                      <ol>${e.sets.map((x) => `<li>${esc(setLine(x, type, u))}</li>`).join("")}</ol>
+                      ${exVol ? `<div class="muted small">Volume ${round(exVol, 0).toLocaleString()} ${u}</div>` : ""}
+                    </div>`;
+                  })
+                  .join("")}
+                ${wPRs.length ? `<div class="pr-box"><b>🏆 Personal best${wPRs.length > 1 ? "s" : ""}</b>${wPRs.map((p) => `<div>${esc(p.text)}</div>`).join("")}</div>` : ""}
+                ${w.notes ? `<div class="w-notes">“${esc(w.notes)}”</div>` : ""}
+                <div class="w-actions">
+                  <button class="btn small ghost" data-act="edit" data-id="${w.id}">Edit</button>
+                  <button class="btn small ghost" data-act="repeat" data-id="${w.id}">Repeat today</button>
+                  <button class="btn small danger" data-act="del" data-id="${w.id}">Delete</button>
+                </div>
+              </div>`
+            : `<ul class="w-ex">${w.exercises.map((e) => `<li><span>${esc(e.name)}</span><span>${esc(setsSummary(e.sets, u, exType(e)))}</span></li>`).join("")}</ul>`;
+          return `<div class="card w-card ${open ? "open" : ""}" id="w-${w.id}">
+            <button class="w-head" data-toggle="${w.id}" aria-expanded="${open}">
+              <div class="date-badge"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined, { weekday: "short" })}</span></div>
+              <div class="w-head-main">
+                <div class="w-title"><h3>${esc(w.dayName)}</h3><span class="tag">${esc(w.splitName)}</span></div>
+                <div class="muted small">${esc(meta)}${wPRs.length ? ` · <span class="pr-chip">🏆 ${wPRs.length}</span>` : ""}</div>
+              </div>
+              <span class="chev">›</span>
+            </button>
+            ${body}
+          </div>`;
+        })
+        .join("") +
+      `<p class="muted small center">Tap a workout to see every set</p>`;
   }
+
+  $("#monthNav").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-nav]");
+    if (!b || b.disabled) return;
+    histMonth = shiftMonth(histMonth, +b.dataset.nav);
+    renderHistory();
+  });
+  $("#monthChips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-month]");
+    if (!b) return;
+    histMonth = b.dataset.month;
+    renderHistory();
+  });
+  $("#monthSummary").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-day]");
+    if (!b) return;
+    const w = state.workouts.filter((x) => x.date === b.dataset.day).sort(sortDesc);
+    w.forEach((x) => histOpen.add(x.id));
+    renderHistory();
+    $(`#w-${w[0]?.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   $("#historyFilter").addEventListener("change", renderHistory);
 
   $("#historyList").addEventListener("click", (e) => {
+    const tg = e.target.closest("[data-toggle]");
+    if (tg) {
+      const id = tg.dataset.toggle;
+      histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id);
+      renderHistory();
+      return;
+    }
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const w = state.workouts.find((x) => x.id === b.dataset.id);
