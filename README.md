@@ -1,4 +1,4 @@
-# RepTracker
+# RepRage
 
 A simple workout tracker that works like an app on your phone. Pick your split (Push Pull Legs, Bro Split, Upper/Lower, Full Body, Arnold, or your own), pick the day, and log sets, reps and weight for each exercise. It also shows your progress over time.
 

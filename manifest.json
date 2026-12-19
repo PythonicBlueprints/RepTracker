@@ -1,6 +1,6 @@
 {
-  "name": "RepTracker",
-  "short_name": "RepTracker",
+  "name": "RepRage",
+  "short_name": "RepRage",
   "description": "Log workouts by split — sets, reps and weight — and track your progress.",
   "start_url": "./",
   "scope": "./",
