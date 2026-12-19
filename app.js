@@ -55,8 +55,21 @@
     "Deadlift", "Pull-Up", "Chin-Up", "Lat Pulldown", "Barbell Row", "Dumbbell Row", "Seated Cable Row", "T-Bar Row",
     "Barbell Curl", "Dumbbell Curl", "Hammer Curl", "Preacher Curl", "Triceps Pushdown", "Skull Crusher", "Overhead Triceps Extension", "Close-Grip Bench Press",
     "Back Squat", "Front Squat", "Leg Press", "Romanian Deadlift", "Lunges", "Bulgarian Split Squat", "Leg Extension", "Leg Curl", "Hip Thrust", "Standing Calf Raise", "Seated Calf Raise",
-    "Plank", "Hanging Leg Raise", "Cable Crunch",
+    "Plank", "Hanging Leg Raise", "Cable Crunch", "Sit-Up", "Burpees", "Mountain Climbers",
+    "Running", "Treadmill Run", "Incline Walk", "Walking", "Cycling", "Stationary Bike", "Rowing Machine", "Elliptical", "Stair Climber", "Jump Rope", "Swimming", "HIIT",
   ];
+
+  // ---------- Exercise types ----------
+  // weights: weight × reps · bodyweight: reps only · cardio: time / distance / speed
+  const TYPES = { weights: "Weights", bodyweight: "Bodyweight", cardio: "Cardio" };
+  const CARDIO_RE = /\b(run|running|jog|jogging|treadmill|cycling|cycle|bike|biking|spin|rowing machine|rower|erg|elliptical|cross ?trainer|stair ?climber|stairmaster|stepper|swim|swimming|walk|walking|hike|hiking|jump ?rope|skipping|hiit|cardio|sprints?)\b/i;
+  const BODYWEIGHT_RE = /\b(pull[- ]?ups?|chin[- ]?ups?|push[- ]?ups?|dips?|sit[- ]?ups?|muscle[- ]?ups?|burpees?|hanging (leg|knee) raises?|inverted rows?|air squats?|pistol squats?|mountain climbers?|bodyweight)\b/i;
+  function detectType(name) {
+    if (/\b(weighted|farmer'?s walk|assisted|machine dip)\b/i.test(name)) return "weights";
+    if (CARDIO_RE.test(name)) return "cardio";
+    if (BODYWEIGHT_RE.test(name)) return "bodyweight";
+    return "weights";
+  }
 
   // ---------- Utils ----------
   const $ = (s, el = document) => el.querySelector(s);
@@ -107,7 +120,26 @@
   }
 
   let state = load();
+  if (!state.exTypes) state.exTypes = {};
   const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+  // Remembered choice for this exercise name, else a guess from the name
+  const typeFor = (name) => state.exTypes[norm(name || "")] || detectType(name || "");
+  const exType = (ex) => (TYPES[ex.type] ? ex.type : "weights"); // old saved data = weights
+  const emptySet = () => ({ w: "", r: "", t: "", d: "", s: "" });
+  const hasVal = (set, type) =>
+    type === "cardio" ? [set.t, set.d, set.s].some((v) => v !== "" && v != null)
+    : type === "bodyweight" ? set.r !== "" && set.r != null
+    : [set.w, set.r].some((v) => v !== "" && v != null);
+  const calcSpeed = (t, d) => (num(t) > 0 && num(d) > 0 ? round(num(d) / (num(t) / 60), 1) : "");
+  function setType(ex, type) {
+    const from = ex.type || "weights";
+    if (from === type) return;
+    const had = ex.sets.some((x) => hasVal(x, from));
+    ex.type = type;
+    if (!had) ex.sets = Array.from({ length: type === "cardio" ? 1 : 3 }, emptySet);
+  }
+  const firstKey = (type) => (type === "cardio" ? "t" : type === "bodyweight" ? "r" : "w");
 
   // Log draft (what you're currently entering)
   let draft = loadDraft();
@@ -163,12 +195,26 @@
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     for (const w of ws) {
       const ex = w.exercises.find((e) => norm(e.name) === key);
-      if (ex) return { date: w.date, sets: ex.sets };
+      if (ex) return { date: w.date, sets: ex.sets, type: exType(ex) };
     }
     return null;
   }
 
-  const setsSummary = (sets, units) => {
+  const setsSummary = (sets, units, type = "weights") => {
+    if (type === "cardio") {
+      const parts = sets
+        .map((x) => {
+          const sp = num(x.s) || calcSpeed(x.t, x.d);
+          return [num(x.t) && `${num(x.t)} min`, num(x.d) && `${num(x.d)} km`, sp && `${sp} km/h`].filter(Boolean).join(" · ");
+        })
+        .filter(Boolean);
+      return parts.join(", ") || "—";
+    }
+    if (type === "bodyweight") {
+      const reps = sets.map((x) => num(x.r)).filter((r) => r > 0);
+      if (!reps.length) return "—";
+      return reps.every((r) => r === reps[0]) ? `${reps.length} × ${reps[0]} reps (BW)` : `${reps.join(", ")} reps (BW)`;
+    }
     const valid = sets.filter((s) => num(s.r) > 0 || num(s.w) > 0);
     if (!valid.length) return "—";
     const sameAll = valid.every((s) => num(s.w) === num(valid[0].w) && num(s.r) === num(valid[0].r));
@@ -203,7 +249,22 @@
     renderExercises();
   }
 
+  // Blur the focused field first: its blur/change handlers would otherwise
+  // re-render in the middle of this render.
+  let renderingExercises = false;
   function renderExercises() {
+    if (renderingExercises) return;
+    renderingExercises = true;
+    try {
+      const a = document.activeElement;
+      if (a && $("#exerciseList").contains(a)) a.blur();
+      $("#exerciseList .suggest")?.remove();
+      renderExercisesNow();
+    } finally {
+      renderingExercises = false;
+    }
+  }
+  function renderExercisesNow() {
     const list = $("#exerciseList");
     if (!draft.exercises.length) {
       list.innerHTML = `<div class="empty-state"><div class="big">🏋️</div>Pick a day to load its exercises,<br/>or add one below.</div>`;
@@ -212,19 +273,32 @@
     const u = state.units;
     list.innerHTML = draft.exercises
       .map((ex, i) => {
+        if (!TYPES[ex.type]) ex.type = ex.sets.some((x) => hasVal(x, "weights")) ? "weights" : typeFor(ex.name);
+        const type = ex.type;
         const last = lastSession(ex.name, draft.date, draft.editingId);
         const lastHtml = last
-          ? `<p class="ex-last">Last time (${fmtDate(last.date, { day: "numeric", month: "short" })}): <b>${esc(setsSummary(last.sets, u))}</b></p>`
+          ? `<p class="ex-last">Last time (${fmtDate(last.date, { day: "numeric", month: "short" })}): <b>${esc(setsSummary(last.sets, u, last.type))}</b></p>`
           : "";
+        const cell = (j, k, val, mode, step, ph = "0") =>
+          `<td><input type="number" inputmode="${mode}" step="${step}" min="0" placeholder="${esc(ph)}" value="${esc(val ?? "")}" data-ex="${i}" data-set="${j}" data-k="${k}" /></td>`;
         const rows = ex.sets
-          .map(
-            (s, j) => `<tr>
-              <td class="n">${j + 1}</td>
-              <td><input type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="${esc(s.w)}" data-ex="${i}" data-set="${j}" data-k="w" /></td>
-              <td><input type="number" inputmode="numeric" step="1" min="0" placeholder="0" value="${esc(s.r)}" data-ex="${i}" data-set="${j}" data-k="r" /></td>
-              <td class="x"><button class="icon-btn" data-act="delset" data-ex="${i}" data-set="${j}" aria-label="Remove set">×</button></td>
-            </tr>`
-          )
+          .map((s, j) => {
+            let cells;
+            if (type === "cardio") cells = cell(j, "t", s.t, "decimal", "any") + cell(j, "d", s.d, "decimal", "any") + cell(j, "s", s.s, "decimal", "any", calcSpeed(s.t, s.d) || "0");
+            else if (type === "bodyweight") cells = cell(j, "r", s.r, "numeric", "1");
+            else cells = cell(j, "w", s.w, "decimal", "any") + cell(j, "r", s.r, "numeric", "1");
+            return `<tr>
+              <td class="n">${j + 1}</td>${cells}
+              <td class="x"><button class="icon-btn" data-act="delset" data-ex="${i}" data-set="${j}" aria-label="Remove">×</button></td>
+            </tr>`;
+          })
+          .join("");
+        const head =
+          type === "cardio" ? `<th>#</th><th>Time<small>min</small></th><th>Distance<small>km</small></th><th>Speed<small>km/h</small></th>`
+          : type === "bodyweight" ? `<th>Set</th><th>Reps</th>`
+          : `<th>Set</th><th>Weight (${u})</th><th>Reps</th>`;
+        const seg = Object.entries(TYPES)
+          .map(([k, label]) => `<button type="button" class="${k === type ? "on" : ""}" data-act="type" data-type="${k}" data-ex="${i}">${label}</button>`)
           .join("");
         return `<div class="card ex-card">
           <div class="ex-head">
@@ -232,13 +306,15 @@
             <button class="icon-btn" data-act="up" data-ex="${i}" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
             <button class="icon-btn" data-act="delex" data-ex="${i}" aria-label="Remove exercise">🗑</button>
           </div>
+          <div class="seg type-seg">${seg}</div>
           ${lastHtml}
-          <table class="sets">
-            <thead><tr><th class="center">Set</th><th class="center">Weight (${u})</th><th class="center">Reps</th><th></th></tr></thead>
+          <table class="sets ${type}">
+            <thead><tr>${head}<th></th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
+          ${type === "cardio" ? `<p class="ex-hint">Fill time and distance and speed is worked out for you — or type the speed yourself (e.g. treadmill).</p>` : ""}
           <div class="ex-foot">
-            <button class="btn small ghost" data-act="addset" data-ex="${i}">+ Add set</button>
+            <button class="btn small ghost" data-act="addset" data-ex="${i}">${type === "cardio" ? "+ Add entry" : "+ Add set"}</button>
             ${last ? `<button class="btn small ghost" data-act="copylast" data-ex="${i}">Copy last time</button>` : ""}
           </div>
         </div>`;
@@ -247,12 +323,13 @@
   }
 
   function loadDayTemplate(day) {
-    const hasData = draft.exercises.some((e) => e.sets.some((s) => s.w !== "" || s.r !== ""));
+    const hasData = draft.exercises.some((e) => e.sets.some((s) => hasVal(s, e.type || "weights")));
     if (hasData && !confirm("Replace the exercises you've entered with this day's template?")) return false;
     draft.exercises = day.exercises.map((name) => {
+      const type = typeFor(name);
       const last = lastSession(name, draft.date, draft.editingId);
-      const n = last ? last.sets.length : 3;
-      return { name, sets: Array.from({ length: Math.max(1, n) }, () => ({ w: "", r: "" })) };
+      const n = last ? last.sets.length : type === "cardio" ? 1 : 3;
+      return { name, type, sets: Array.from({ length: Math.max(1, n) }, emptySet) };
     });
     return true;
   }
@@ -324,11 +401,13 @@
     const b = e.target.closest("button[data-name]");
     if (!b || !pickerInput) return;
     const i = +pickerInput.dataset.ex;
-    draft.exercises[i].name = b.dataset.name;
+    const ex = draft.exercises[i];
+    ex.name = b.dataset.name;
+    setType(ex, typeFor(ex.name));
     saveDraft();
     hidePicker();
     renderExercises();
-    $(`#exerciseList input[data-ex="${i}"][data-k="w"]`)?.focus();
+    $(`#exerciseList input[data-ex="${i}"][data-k="${firstKey(ex.type)}"]`)?.focus();
   });
   $("#exerciseList").addEventListener("focusin", (e) => {
     if (e.target.dataset.k === "name") showPicker(e.target);
@@ -345,12 +424,23 @@
       draft.exercises[i].name = t.value;
       showPicker(t);
     }
-    else draft.exercises[i].sets[+t.dataset.set][t.dataset.k] = t.value;
+    else {
+      const set = draft.exercises[i].sets[+t.dataset.set];
+      set[t.dataset.k] = t.value;
+      if (t.dataset.k === "t" || t.dataset.k === "d") {
+        const sp = t.closest("tr").querySelector('[data-k="s"]');
+        if (sp) sp.placeholder = calcSpeed(set.t, set.d) || "0";
+      }
+    }
     saveDraft();
   });
-  // Re-render after finishing an exercise name so the "last time" hint updates
+  // After finishing a typed name: guess its type (if nothing entered yet) and refresh the "last time" hint
   $("#exerciseList").addEventListener("change", (e) => {
-    if (e.target.dataset.k === "name") renderExercises();
+    if (e.target.dataset.k !== "name") return;
+    const ex = draft.exercises[+e.target.dataset.ex];
+    if (ex) setType(ex, typeFor(ex.name));
+    saveDraft();
+    renderExercises();
   });
 
   $("#exerciseList").addEventListener("click", (e) => {
@@ -359,17 +449,24 @@
     const i = +b.dataset.ex;
     const ex = draft.exercises[i];
     switch (b.dataset.act) {
+      case "type":
+        setType(ex, b.dataset.type);
+        if (ex.name.trim()) {
+          state.exTypes[norm(ex.name)] = ex.type; // remember for next time
+          save();
+        }
+        break;
       case "addset": {
         const prev = ex.sets[ex.sets.length - 1];
-        ex.sets.push(prev ? { ...prev } : { w: "", r: "" });
+        ex.sets.push(prev && ex.type !== "cardio" ? { ...prev } : emptySet());
         break;
       }
       case "delset":
         ex.sets.splice(+b.dataset.set, 1);
-        if (!ex.sets.length) ex.sets.push({ w: "", r: "" });
+        if (!ex.sets.length) ex.sets.push(emptySet());
         break;
       case "delex":
-        if (ex.sets.some((s) => s.w !== "" || s.r !== "") && !confirm(`Remove ${ex.name || "this exercise"}?`)) return;
+        if (ex.sets.some((s) => hasVal(s, ex.type)) && !confirm(`Remove ${ex.name || "this exercise"}?`)) return;
         draft.exercises.splice(i, 1);
         break;
       case "up":
@@ -377,20 +474,23 @@
         break;
       case "copylast": {
         const last = lastSession(ex.name, draft.date, draft.editingId);
-        if (last) ex.sets = last.sets.map((s) => ({ w: s.w, r: s.r }));
+        if (last) {
+          ex.type = last.type;
+          ex.sets = last.sets.map((s) => ({ ...emptySet(), ...Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)])) }));
+        }
         break;
       }
     }
     saveDraft();
     renderExercises();
     if (b.dataset.act === "addset") {
-      const inputs = $$(`#exerciseList input[data-ex="${i}"][data-k="r"]`);
+      const inputs = $$(`#exerciseList input[data-ex="${i}"][data-k="${firstKey(ex.type)}"]`);
       inputs[inputs.length - 1]?.focus();
     }
   });
 
   $("#addExercise").addEventListener("click", () => {
-    draft.exercises.push({ name: "", sets: [{ w: "", r: "" }, { w: "", r: "" }, { w: "", r: "" }] });
+    draft.exercises.push({ name: "", type: "weights", sets: [emptySet(), emptySet(), emptySet()] });
     saveDraft();
     renderExercises();
     const names = $$('#exerciseList input[data-k="name"]');
@@ -415,11 +515,19 @@
 
   $("#saveWorkout").addEventListener("click", () => {
     const exercises = draft.exercises
-      .map((e) => ({
-        name: e.name.trim(),
-        sets: e.sets.filter((s) => s.w !== "" || s.r !== "").map((s) => ({ w: num(s.w), r: Math.round(num(s.r)) })),
-      }))
+      .map((e) => {
+        const type = e.type || "weights";
+        const sets = e.sets
+          .filter((s) => hasVal(s, type))
+          .map((s) =>
+            type === "cardio" ? { t: num(s.t), d: num(s.d), s: num(s.s) || num(calcSpeed(s.t, s.d)) }
+            : type === "bodyweight" ? { r: Math.round(num(s.r)) }
+            : { w: num(s.w), r: Math.round(num(s.r)) }
+          );
+        return { name: e.name.trim(), type, sets };
+      })
       .filter((e) => e.name && e.sets.length);
+    exercises.forEach((e) => (state.exTypes[norm(e.name)] = e.type));
 
     if (!exercises.length) {
       toast("Add at least one exercise with a set");
@@ -489,14 +597,15 @@
       }
       const totalSets = w.exercises.reduce((t, e) => t + e.sets.length, 0);
       const vol = workoutVolume(w);
+      const km = w.exercises.filter((e) => exType(e) === "cardio").reduce((t, e) => t + e.sets.reduce((a, x) => a + num(x.d), 0), 0);
       html += `<div class="card w-card">
         <div class="w-title">
           <h3>${esc(w.dayName)}</h3>
           <span class="tag">${esc(w.splitName)}</span>
         </div>
-        <div class="muted small">${fmtDate(w.date)} · ${w.exercises.length} exercises · ${totalSets} sets${vol ? ` · ${round(vol, 0).toLocaleString()} ${u} volume` : ""}</div>
+        <div class="muted small">${fmtDate(w.date)} · ${w.exercises.length} exercises · ${totalSets} sets${vol ? ` · ${round(vol, 0).toLocaleString()} ${u} volume` : ""}${km ? ` · ${round(km, 2)} km cardio` : ""}</div>
         <ul class="w-ex">
-          ${w.exercises.map((e) => `<li><span>${esc(e.name)}</span><span>${esc(setsSummary(e.sets, u))}</span></li>`).join("")}
+          ${w.exercises.map((e) => `<li><span>${esc(e.name)}</span><span>${esc(setsSummary(e.sets, u, exType(e)))}</span></li>`).join("")}
         </ul>
         ${w.notes ? `<div class="w-notes">“${esc(w.notes)}”</div>` : ""}
         <div class="w-actions">
@@ -516,7 +625,9 @@
     if (!b) return;
     const w = state.workouts.find((x) => x.id === b.dataset.id);
     if (!w) return;
-    const toDraftEx = () => w.exercises.map((ex) => ({ name: ex.name, sets: ex.sets.map((s) => ({ w: String(s.w), r: String(s.r) })) }));
+    const str = (v) => (v == null ? "" : String(v));
+    const toDraftEx = () =>
+      w.exercises.map((ex) => ({ name: ex.name, type: exType(ex), sets: ex.sets.map((s) => ({ w: str(s.w), r: str(s.r), t: str(s.t), d: str(s.d), s: str(s.s) })) }));
 
     if (b.dataset.act === "del") {
       if (!confirm(`Delete ${w.dayName} on ${fmtDate(w.date)}?`)) return;
@@ -532,7 +643,7 @@
       if (draft.exercises.length && !draft.editingId && !confirm("Replace your current unsaved log with this workout?")) return;
       draft = {
         editingId: null, date: todayISO(), splitId: w.splitId, dayId: w.dayId,
-        exercises: w.exercises.map((ex) => ({ name: ex.name, sets: ex.sets.map(() => ({ w: "", r: "" })) })),
+        exercises: w.exercises.map((ex) => ({ name: ex.name, type: exType(ex), sets: ex.sets.map(emptySet) })),
         notes: "",
       };
       saveDraft();
@@ -554,7 +665,11 @@
         const best1rm = Math.max(0, ...ex.sets.map((s) => e1rm(num(s.w), num(s.r))));
         const volume = ex.sets.reduce((t, s) => t + num(s.w) * num(s.r), 0);
         const reps = ex.sets.reduce((t, s) => t + num(s.r), 0);
-        return { date: w.date, createdAt: w.createdAt, sets: ex.sets, weight: top, e1rm: best1rm, volume, reps };
+        const maxReps = Math.max(0, ...ex.sets.map((s) => num(s.r)));
+        const dist = round(ex.sets.reduce((t, s) => t + num(s.d), 0), 2);
+        const time = round(ex.sets.reduce((t, s) => t + num(s.t), 0), 1);
+        const speed = Math.max(0, ...ex.sets.map((s) => num(s.s) || num(calcSpeed(s.t, s.d))));
+        return { date: w.date, createdAt: w.createdAt, type: exType(ex), sets: ex.sets, weight: top, e1rm: best1rm, volume, reps, maxReps, dist, time, speed };
       })
       .filter(Boolean)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
@@ -584,21 +699,31 @@
     sel.innerHTML = names.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.n})</option>`).join("");
     if (names.some((c) => c.name === prev)) sel.value = prev;
 
-    $$("#progressMetric button").forEach((b) => b.classList.toggle("on", b.dataset.m === metric));
-
-    const hist = exerciseHistory(sel.value);
     const u = state.units;
-    const bestW = Math.max(...hist.map((h) => h.weight));
-    const best1 = Math.max(...hist.map((h) => h.e1rm));
+    const all = exerciseHistory(sel.value);
+    const type = all[all.length - 1].type; // chart the exercise as it's logged now
+    const hist = all.filter((h) => h.type === type);
+    const METRICS = {
+      weights: [["weight", "Top weight"], ["e1rm", "Est. 1RM"], ["volume", "Volume"]],
+      bodyweight: [["maxReps", "Best set"], ["reps", "Total reps"]],
+      cardio: [["dist", "Distance"], ["time", "Time"], ["speed", "Speed"]],
+    }[type];
+    if (!METRICS.some(([k]) => k === metric)) metric = METRICS[0][0];
+    $("#progressMetric").innerHTML = METRICS.map(([k, l]) => `<button data-m="${k}" class="${k === metric ? "on" : ""}">${l}</button>`).join("");
+
+    const best = (k) => round(Math.max(...hist.map((h) => h[k])), 2);
     const first = hist[0], last = hist[hist.length - 1];
     const change = hist.length > 1 && first[metric] ? ((last[metric] - first[metric]) / first[metric]) * 100 : null;
+    const tile = (v, unit, label) => `<div class="stat"><div class="v">${v}<small class="muted"> ${unit}</small></div><div class="l">${label}</div></div>`;
+    const tiles =
+      type === "cardio" ? tile(best("dist"), "km", "Longest") + tile(best("time"), "min", "Longest time") + tile(best("speed"), "km/h", "Best speed")
+      : type === "bodyweight" ? tile(best("maxReps"), "reps", "Best set") + tile(best("reps"), "reps", "Most in a day")
+      : tile(round(best("weight")), u, "Best weight") + tile(round(best("e1rm")), u, "Best est. 1RM");
 
-    $("#progressStats").innerHTML = `
-      <div class="stat"><div class="v">${round(bestW)}<small class="muted"> ${u}</small></div><div class="l">Best weight</div></div>
-      <div class="stat"><div class="v">${round(best1)}<small class="muted"> ${u}</small></div><div class="l">Best est. 1RM</div></div>
+    $("#progressStats").innerHTML = `${tiles}${type === "cardio" ? "" : `
       <div class="stat"><div class="v" style="color:${change == null ? "inherit" : change >= 0 ? "var(--good)" : "var(--danger)"}">${
         change == null ? hist.length : (change >= 0 ? "+" : "") + round(change, 0) + "%"
-      }</div><div class="l">${change == null ? "Sessions" : "Change"}</div></div>`;
+      }</div><div class="l">${change == null ? "Sessions" : "Change"}</div></div>`}`;
 
     drawChart(hist, metric);
 
@@ -607,8 +732,10 @@
       [...hist]
         .reverse()
         .map(
-          (h) => `<div class="card"><div class="row between"><b>${fmtDate(h.date)}</b><span class="muted small">${round(h.volume, 0).toLocaleString()} ${u} vol</span></div>
-            <div class="muted small" style="margin-top:4px">${esc(setsSummary(h.sets, u))}</div></div>`
+          (h) => `<div class="card"><div class="row between"><b>${fmtDate(h.date)}</b><span class="muted small">${
+            type === "cardio" ? `${h.dist} km` : type === "bodyweight" ? `${h.reps} reps` : `${round(h.volume, 0).toLocaleString()} ${u} vol`
+          }</span></div>
+            <div class="muted small" style="margin-top:4px">${esc(setsSummary(h.sets, u, h.type))}</div></div>`
         )
         .join("");
   }
@@ -790,7 +917,7 @@
       const d = JSON.parse(await file.text());
       if (!Array.isArray(d.splits) || !Array.isArray(d.workouts)) throw new Error("bad file");
       if (!confirm(`Import ${d.workouts.length} workouts and ${d.splits.length} splits? This replaces your current data.`)) return;
-      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts };
+      state = { units: d.units === "lb" ? "lb" : "kg", splits: d.splits, workouts: d.workouts, exTypes: d.exTypes || {} };
       save();
       draft = emptyDraft();
       saveDraft();
@@ -804,7 +931,7 @@
   $("#resetData").addEventListener("click", () => {
     if (!confirm("Delete ALL workouts and splits from this device? This cannot be undone.")) return;
     if (!confirm("Are you sure? Consider exporting a backup first.")) return;
-    state = { units: state.units, splits: buildDefaults(), workouts: [] };
+    state = { units: state.units, splits: buildDefaults(), workouts: [], exTypes: {} };
     save();
     draft = emptyDraft();
     saveDraft();
