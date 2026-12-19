@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>RepTracker</title>
+  <meta name="description" content="Log your workouts by split — sets, reps and weight — and track progress." />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RepTracker" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="screenTitle">Log Workout</h1>
+  </header>
+
+  <main id="app">
+    <!-- LOG -->
+    <section id="screen-log" class="screen active">
+      <div class="card">
+        <label class="field">
+          <span>Date</span>
+          <input type="date" id="logDate" />
+        </label>
+
+        <div class="field">
+          <span>Split</span>
+          <div id="splitChips" class="chips"></div>
+        </div>
+
+        <div class="field">
+          <span>Day</span>
+          <div id="dayChips" class="chips"></div>
+        </div>
+      </div>
+
+      <div id="editingBanner" class="banner hidden">
+        Editing a saved workout <button class="link" id="cancelEdit">Cancel</button>
+      </div>
+
+      <div id="exerciseList"></div>
+
+      <button class="btn ghost full" id="addExercise">+ Add exercise</button>
+
+      <label class="field card">
+        <span>Notes</span>
+        <textarea id="logNotes" rows="2" placeholder="How did it feel? (optional)"></textarea>
+      </label>
+
+      <div class="row gap">
+        <button class="btn ghost" id="clearLog">Clear</button>
+        <button class="btn primary grow" id="saveWorkout">Save workout</button>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="screen-history" class="screen">
+      <div class="row gap">
+        <select id="historyFilter" class="grow"></select>
+      </div>
+      <div id="historyList"></div>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="screen-progress" class="screen">
+      <div class="card">
+        <label class="field">
+          <span>Exercise</span>
+          <select id="progressExercise"></select>
+        </label>
+        <div class="seg" id="progressMetric">
+          <button data-m="weight" class="on">Top weight</button>
+          <button data-m="e1rm">Est. 1RM</button>
+          <button data-m="volume">Volume</button>
+        </div>
+      </div>
+      <div id="progressStats" class="stats"></div>
+      <div class="card"><div id="progressChart" class="chart"></div></div>
+      <div id="progressSessions"></div>
+    </section>
+
+    <!-- SPLITS / SETTINGS -->
+    <section id="screen-settings" class="screen">
+      <h2 class="section-title">My splits</h2>
+      <p class="muted small">Each split has days. Each day has template exercises that load automatically when you log it.</p>
+      <div id="splitEditor"></div>
+      <button class="btn ghost full" id="addSplit">+ New split</button>
+
+      <h2 class="section-title">Settings</h2>
+      <div class="card">
+        <div class="row between">
+          <span>Weight unit</span>
+          <div class="seg" id="unitSeg">
+            <button data-u="kg">kg</button>
+            <button data-u="lb">lb</button>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Your data</h2>
+      <p class="muted small">Data is stored only on this device/browser. Export a backup now and then, or to move to another phone.</p>
+      <div class="card col gap">
+        <button class="btn ghost" id="exportData">Export backup (.json)</button>
+        <label class="btn ghost">
+          Import backup
+          <input type="file" id="importData" accept="application/json,.json" hidden />
+        </label>
+        <button class="btn danger" id="resetData">Delete all data</button>
+      </div>
+      <p class="muted small center">RepTracker · works offline · add to home screen to use like an app</p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-screen="log" class="on">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Log</span>
+    </button>
+    <button data-screen="history">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>History</span>
+    </button>
+    <button data-screen="progress">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></svg><span>Progress</span>
+    </button>
+    <button data-screen="settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Splits</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast"></div>
+  <datalist id="exerciseNames"></datalist>
+
+  <script src="app.js"></script>
+</body>
+</html>
