@@ -24,4 +24,4 @@ Your data is saved in your browser on your device (localStorage). Nothing is sen
 It opens full screen with its own icon, just like a normal app.
 
 ## Updating
-After you change any file, raise `CACHE` in `sw.js` (for example `reptracker-v2`) so installed copies get the new version.
+After you change any file, raise `CACHE` in `sw.js` and the `?v=` numbers for `app.js` / `style.css` in both `index.html` and `sw.js`, so the page and its code always update together.

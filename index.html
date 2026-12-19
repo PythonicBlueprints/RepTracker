@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -172,6 +172,26 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <div id="crash" class="crash hidden">
+    <b>Oops, Repsy tripped over a dumbbell 🐣</b>
+    <span>Your workouts are safe. Tap below to load the latest version.</span>
+    <button class="btn primary" id="crashFix">Tap to fix</button>
+  </div>
+  <script>
+    // Recovery: if the app fails to start, offer a one-tap refresh that clears old cached files (never your data)
+    window.__repFix = async function () {
+      try {
+        if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+      } catch (e) {}
+      location.replace(location.pathname + "?r=" + Date.now());
+    };
+    window.addEventListener("error", function () {
+      var c = document.getElementById("crash");
+      if (c && !window.__repOK) c.classList.remove("hidden");
+    });
+    document.getElementById("crashFix").onclick = window.__repFix;
+  </script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

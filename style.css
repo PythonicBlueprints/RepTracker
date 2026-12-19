@@ -418,3 +418,7 @@ input[type=number] { -moz-appearance: textfield; }
 .sheet-card > p { margin: 6px 0 14px; }
 @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 body.no-scroll { overflow: hidden; }
+
+/* Recovery banner if the app fails to start */
+.crash { position: fixed; left: 12px; right: 12px; top: calc(70px + var(--safe-t)); z-index: 60; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--accent); border-radius: 16px; padding: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.crash span { color: var(--muted); font-size: 14px; }
