@@ -186,6 +186,7 @@
     if (draft.dayId && !findDay(split, draft.dayId)) draft.dayId = null;
 
     $("#logDate").value = draft.date;
+    $("#logDateText").textContent = fmtDate(draft.date);
     $("#logNotes").value = draft.notes || "";
     $("#editingBanner").classList.toggle("hidden", !draft.editingId);
     $("#saveWorkout").textContent = draft.editingId ? "Update workout" : "Save workout";
@@ -279,6 +280,7 @@
 
   $("#logDate").addEventListener("change", (e) => {
     draft.date = e.target.value || todayISO();
+    $("#logDateText").textContent = fmtDate(draft.date);
     saveDraft();
     renderExercises();
   });
