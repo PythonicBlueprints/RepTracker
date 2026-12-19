@@ -153,9 +153,6 @@
     COMMON_EXERCISES.forEach(add);
     return [...set.values()];
   }
-  function refreshDatalist() {
-    $("#exerciseNames").innerHTML = allExerciseNames().map((n) => `<option value="${esc(n)}">`).join("");
-  }
 
   // Most recent previous session for an exercise (excluding the workout being edited)
   function lastSession(name, beforeDate, excludeId) {
@@ -203,7 +200,6 @@
       : `<span class="empty">Pick a split first.</span>`;
 
     renderExercises();
-    refreshDatalist();
   }
 
   function renderExercises() {
@@ -231,7 +227,7 @@
           .join("");
         return `<div class="card ex-card">
           <div class="ex-head">
-            <input type="text" list="exerciseNames" placeholder="Exercise name" value="${esc(ex.name)}" data-ex="${i}" data-k="name" />
+            <input type="text" autocomplete="off" autocapitalize="words" placeholder="Tap to choose exercise" value="${esc(ex.name)}" data-ex="${i}" data-k="name" />
             <button class="icon-btn" data-act="up" data-ex="${i}" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
             <button class="icon-btn" data-act="delex" data-ex="${i}" aria-label="Remove exercise">🗑</button>
           </div>
@@ -291,11 +287,62 @@
     saveDraft();
   });
 
+  // ---------- Exercise picker (custom dropdown; works on all phones) ----------
+  const picker = document.createElement("div");
+  picker.className = "suggest";
+  let pickerInput = null;
+
+  function showPicker(input) {
+    pickerInput = input;
+    const q = norm(input.value);
+    let names = allExerciseNames();
+    if (q) {
+      names = names
+        .filter((n) => norm(n).includes(q))
+        .sort((a, b) => norm(b).startsWith(q) - norm(a).startsWith(q));
+    } else names.sort((a, b) => a.localeCompare(b));
+    const exact = names.some((n) => norm(n) === q);
+    let html = names
+      .slice(0, 60)
+      .map((n) => `<button type="button" data-name="${esc(n)}">${esc(n)}</button>`)
+      .join("");
+    if (q && !exact) html = `<button type="button" class="new" data-name="${esc(input.value.trim())}">+ Use “${esc(input.value.trim())}”</button>` + html;
+    if (!html) html = `<div class="none">Type a name to add a new exercise</div>`;
+    picker.innerHTML = html;
+    picker.scrollTop = 0;
+    input.parentElement.appendChild(picker);
+  }
+  function hidePicker() {
+    picker.remove();
+    pickerInput = null;
+  }
+  // pointerdown + preventDefault keeps the input focused so the tap registers
+  picker.addEventListener("pointerdown", (e) => e.preventDefault());
+  picker.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-name]");
+    if (!b || !pickerInput) return;
+    const i = +pickerInput.dataset.ex;
+    draft.exercises[i].name = b.dataset.name;
+    saveDraft();
+    hidePicker();
+    renderExercises();
+    $(`#exerciseList input[data-ex="${i}"][data-k="w"]`)?.focus();
+  });
+  $("#exerciseList").addEventListener("focusin", (e) => {
+    if (e.target.dataset.k === "name") showPicker(e.target);
+  });
+  $("#exerciseList").addEventListener("focusout", (e) => {
+    if (e.target.dataset.k === "name") setTimeout(() => document.activeElement !== pickerInput && hidePicker(), 0);
+  });
+
   $("#exerciseList").addEventListener("input", (e) => {
     const t = e.target;
     const i = +t.dataset.ex;
     if (Number.isNaN(i) || !draft.exercises[i]) return;
-    if (t.dataset.k === "name") draft.exercises[i].name = t.value;
+    if (t.dataset.k === "name") {
+      draft.exercises[i].name = t.value;
+      showPicker(t);
+    }
     else draft.exercises[i].sets[+t.dataset.set][t.dataset.k] = t.value;
     saveDraft();
   });
