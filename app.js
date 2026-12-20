@@ -311,8 +311,13 @@
         const seg = Object.entries(TYPES)
           .map(([k, label]) => `<button type="button" class="${k === type ? "on" : ""}" data-act="type" data-type="${k}" data-ex="${i}">${label}</button>`)
           .join("");
+        const guide = guideFor(ex.name);
+        const thumb = guide
+          ? `<button type="button" class="guide-thumb" data-act="guide" data-ex="${i}" aria-label="How to do ${esc(guide.name)}">${window.RepGuide.thumb(guide)}<span class="play">▶</span></button>`
+          : "";
         return `<div class="card ex-card">
           <div class="ex-head">
+            ${thumb}
             <input type="text" autocomplete="off" autocapitalize="words" placeholder="Tap to choose exercise" value="${esc(ex.name)}" data-ex="${i}" data-k="name" />
             <button class="icon-btn" data-act="up" data-ex="${i}" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button>
             <button class="icon-btn" data-act="delex" data-ex="${i}" aria-label="Remove exercise">🗑</button>
@@ -468,6 +473,9 @@
     const i = +b.dataset.ex;
     const ex = draft.exercises[i];
     switch (b.dataset.act) {
+      case "guide":
+        openGuide(ex.name);
+        return;
       case "type":
         setType(ex, b.dataset.type);
         if (ex.name.trim()) {
@@ -963,6 +971,12 @@
     else if (names.some((c) => c.name === prev)) sel.value = prev;
     else if (names.length) sel.value = names[0].name;
     renderAllExercises(names, sel.value);
+    const howTo = $("#progressHowTo");
+    const pg = sel.value !== "__bw__" && guideFor(sel.value);
+    if (howTo) {
+      howTo.classList.toggle("hidden", !pg);
+      if (pg) howTo.innerHTML = `${window.RepGuide.thumb(pg)}<span><b>How to do it</b><small class="muted">Watch the movement &amp; tips</small></span>`;
+    }
     if (sel.value === "__bw__") return renderBWProgress();
 
     const u = state.units;
@@ -1108,6 +1122,43 @@
     metric = b.dataset.m;
     renderProgress();
   });
+
+  // ---------- EXERCISE GUIDE (animated how-to demos from guide.js) ----------
+  // guide.js is optional: if it failed to load, the app simply shows no guides.
+  const guideFor = (name) => {
+    try { return window.RepGuide ? window.RepGuide.find(name) : null; } catch (_) { return null; }
+  };
+  let guidePlayer = null;
+  function openGuide(name) {
+    const g = guideFor(name);
+    if (!g) return;
+    $("#guideTitle").textContent = name && norm(name) !== norm(g.name) ? `${name.trim()}` : g.name;
+    $("#guideAlso").textContent = name && norm(name) !== norm(g.name) ? `Shown as: ${g.name}` : "";
+    $("#guideMuscles").innerHTML = g.muscles.map((m) => `<span class="pill">${esc(m)}</span>`).join("");
+    $("#guideSteps").innerHTML = g.steps.map((s) => `<li>${esc(s)}</li>`).join("");
+    $("#guideTip").textContent = g.tip;
+    $("#guideMistake").textContent = g.mistake;
+    $("#guidePlay").textContent = "⏸ Pause";
+    guidePlayer?.stop();
+    guidePlayer = window.RepGuide.play($("#guideStage"), g, (label) => ($("#guidePhase").textContent = label));
+    $("#guideSheet").classList.remove("hidden");
+    document.body.classList.add("no-scroll");
+  }
+  function closeGuide() {
+    guidePlayer?.stop();
+    guidePlayer = null;
+    $("#guideSheet").classList.add("hidden");
+    document.body.classList.remove("no-scroll");
+  }
+  on("#guideDone", "click", closeGuide);
+  on("#guideSheet", "click", (e) => {
+    if (e.target.id === "guideSheet") closeGuide();
+  });
+  on("#guidePlay", "click", () => {
+    if (!guidePlayer) return;
+    $("#guidePlay").textContent = guidePlayer.toggle() ? "⏸ Pause" : "▶️ Play";
+  });
+  on("#progressHowTo", "click", () => openGuide($("#progressExercise").value));
 
   // ---------- SPLIT EDITOR (sheet opened from the Log tab) ----------
   let sheetSplit = null;

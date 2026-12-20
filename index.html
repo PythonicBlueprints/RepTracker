@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -87,6 +87,7 @@
           <select id="progressExercise"></select>
         </label>
         <div class="seg" id="progressMetric"></div>
+        <button type="button" class="howto-link hidden" id="progressHowTo"></button>
       </div>
       <div id="progressStats" class="stats"></div>
       <div class="card"><div id="progressChart" class="chart"></div></div>
@@ -173,6 +174,24 @@
     </div>
   </div>
 
+  <div id="guideSheet" class="overlay sheet hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="sheet-card guide-card">
+      <div class="row between">
+        <h2 id="guideTitle">How to</h2>
+        <button type="button" class="btn small primary" id="guideDone">Done</button>
+      </div>
+      <p class="muted small" id="guideAlso"></p>
+      <div class="guide-muscles" id="guideMuscles"></div>
+      <div class="guide-stage" id="guideStage"></div>
+      <div class="guide-phase"><span id="guidePhase"></span><button type="button" class="btn small ghost" id="guidePlay">⏸ Pause</button></div>
+      <h3 class="guide-h">How to do it</h3>
+      <ol class="guide-steps" id="guideSteps"></ol>
+      <div class="guide-note good">💡 <b>Tip:</b> <span id="guideTip"></span></div>
+      <div class="guide-note warn">⚠️ <b>Avoid:</b> <span id="guideMistake"></span></div>
+      <p class="muted small center">Start light and focus on form. If something hurts (not just burns), stop.</p>
+    </div>
+  </div>
+
   <div id="crash" class="crash hidden">
     <b>Oops, Repsy tripped over a dumbbell 🐣</b>
     <span>Your workouts are safe. Tap below to load the latest version.</span>
@@ -193,6 +212,7 @@
     });
     document.getElementById("crashFix").onclick = window.__repFix;
   </script>
-  <script src="app.js?v=12"></script>
+  <script src="guide.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
