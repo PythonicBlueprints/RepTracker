@@ -494,3 +494,19 @@ body.no-scroll { overflow: hidden; }
 .guide-note { padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; font-size: 14px; }
 .guide-note.good { background: rgba(47, 191, 113, .12); }
 .guide-note.warn { background: rgba(239, 84, 102, .12); }
+.fig .eye { fill: #0f1115; }
+.fig .nose { stroke: var(--accent-2); stroke-width: 3; stroke-linecap: round; }
+.fig .hand { fill: var(--accent-2); }
+.fig .path { fill: none; stroke: #ffd166; stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; opacity: .9; }
+.fig .path-arrow { fill: #ffd166; opacity: .9; }
+.fig.thumb .eye, .fig.thumb .nose { display: none; }
+.guide-stage { position: relative; }
+.fig-note { position: absolute; left: 10px; top: 8px; font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(15, 17, 21, .7); padding: 2px 8px; border-radius: 99px; }
+.fig .bar { stroke: #c9ced9; stroke-width: 3.5; stroke-linecap: round; }
+.fig .plate-side { fill: #2a2f3c; stroke: #c9ced9; stroke-width: 2; }
+.fig .head { stroke: var(--bg); stroke-width: 1.5; }
+.guide-btns { display: flex; gap: 6px; }
+.guide-legend { display: flex; align-items: center; gap: 6px; margin: 0 2px 8px; }
+.dot-path { display: inline-block; width: 22px; border-top: 2px dashed #ffd166; }
+.guide-btns .btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.guide-phase span:first-child { min-width: 0; }
