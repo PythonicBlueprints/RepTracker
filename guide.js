@@ -87,12 +87,13 @@
     if (p.foot) o.leg = legIK(o.leg[0], p.foot, kb, p.ft ?? 90);
     if (foot2T) o.leg2 = legIK(o.leg2[0], foot2T, p.kb2 || ex.kb2 || (front ? mirrorDir(kb) : kb), m * (p.ft2 ?? p.ft ?? 90));
     o.faceAng = p.t + (p.hd || 0) + 90 * (ex.facing || 1);
+    o.rot = p.rot; // wrist turn in degrees: 0 = palm toward the body, 180 = palm facing forward
     return o;
   }
 
   // ---------- Interpolation ----------
   const DEFAULTS = { ft: 90, hd: 0, sy: 0, dy: 0, tl: 1, al: 1 };
-  const KEYS = ["t", "hd", "hl", "tl", "al", "al2", "sy", "ua", "fa", "ua2", "fa2", "th", "sh", "ft", "th2", "sh2", "ft2", "dy"];
+  const KEYS = ["t", "hd", "hl", "tl", "al", "al2", "sy", "ua", "fa", "ua2", "fa2", "th", "sh", "ft", "th2", "sh2", "ft2", "dy", "rot"];
   const PTS = ["hip", "hand", "handS", "handH", "hand2", "hand2S", "hand2H", "foot", "foot2"];
   function lerpPose(a, b, k) {
     const o = { anchor: a.anchor || b.anchor, label: b.label, eb: b.eb || a.eb, kb: b.kb || a.kb, eb2: b.eb2 || a.eb2, kb2: b.kb2 || a.kb2 };
@@ -120,6 +121,32 @@
   const poly = (pts, cls) => `<polyline class="${cls}" points="${pts.map((q) => f(q[0]) + "," + f(q[1])).join(" ")}"/>`;
   const trackPoint = (j, tr) => (tr === "hip" ? j.H : tr === "shoulder" ? j.S : tr === "ankle" ? j.leg[2] : tr === "hand2" ? j.arm2[2] : j.arm[2]);
 
+  // A dumbbell held in hand h: the handle crosses the forearm, one heavy head on each side of the fist
+  function dbSVG(h, E, size = 1) {
+    const ax = angOf(h[0] - E[0], h[1] - E[1]) + 90;
+    const Q = (x, y) => add(add(h, vec(ax, x * size)), vec(ax + 90, y * size));
+    const head = (sg) => `<polygon class="db-head" points="${[Q(5.6 * sg, -4.4), Q(10.6 * sg, -4.4), Q(10.6 * sg, 4.4), Q(5.6 * sg, 4.4)].map((q) => f(q[0]) + "," + f(q[1])).join(" ")}"/>`;
+    return line(Q(-6, 0), Q(6, 0), "db-handle") + head(1) + head(-1);
+  }
+
+  // A dumbbell seen end-on (its handle points at you): one round head behind the fist
+  const dbEndSVG = (h) => `<circle class="db-head" cx="${f(h[0])}" cy="${f(h[1])}" r="6.4"/><circle class="db-hub" cx="${f(h[0])}" cy="${f(h[1])}" r="2"/>`;
+  // One dumbbell held upright by its top head (goblet squat, overhead triceps): it hangs straight down
+  function dbHangSVG(h) {
+    const r = (cx, cy) => `<rect class="db-head" x="${f(cx - 5.4)}" y="${f(cy - 2.6)}" width="10.8" height="5.2" rx="1.6"/>`;
+    return line([h[0], h[1] - 2], [h[0], h[1] + 10], "db-handle") + r(h[0], h[1] - 4.6) + r(h[0], h[1] + 12.6);
+  }
+  // A dumbbell that turns with the wrist (front view): across the body, then end-on, then across again
+  function dbTurnSVG(h, E, rot) {
+    const ax = angOf(h[0] - E[0], h[1] - E[1]) + 90, c = Math.cos(((rot || 0) * D));
+    const a = Math.abs(c);
+    const head = (sg) => {
+      const q = add(h, vec(ax, 9.6 * a * sg));
+      return `<ellipse class="db-head" cx="${f(q[0])}" cy="${f(q[1])}" rx="${f(3.1 * a + 5.4 * (1 - a))}" ry="5.4" transform="rotate(${f(ax - 90)} ${f(q[0])} ${f(q[1])})"/>`;
+    };
+    return (a > 0.15 ? line(add(h, vec(ax, 7 * a)), add(h, vec(ax, -7 * a)), "db-handle") : "") + head(-1) + head(1);
+  }
+
   function drawProps(list, j, k) {
     const out = [];
     list.forEach((pr) => {
@@ -130,7 +157,11 @@
           out.push(`<circle class="plate" cx="${f(at[0])}" cy="${f(at[1])}" r="${P.r || 14}"/><circle class="hub" cx="${f(at[0])}" cy="${f(at[1])}" r="3"/>`);
           break;
         case "dumbbell":
-          [j.arm2[2], j.arm[2]].forEach((h) => out.push(`<rect class="db" x="${f(h[0] - 7)}" y="${f(h[1] - 4)}" width="14" height="8" rx="3"/>`));
+          if (P.end) out.push(dbEndSVG(j.arm2[2]), dbEndSVG(j.arm[2]));
+          else out.push(dbSVG(j.arm2[2], j.arm2[1]), dbSVG(j.arm[2], j.arm[1]));
+          break;
+        case "dbTurn":
+          out.push(dbTurnSVG(j.arm2[2], j.arm2[1], j.rot), dbTurnSVG(j.arm[2], j.arm[1], j.rot));
           break;
         case "frontbar": {
           const a = j.arm2[2], b = j.arm[2];
@@ -139,21 +170,21 @@
         }
         case "dbEnd":
           // palms-up grip seen from the side: the dumbbell points at you, so you see its round end
-          out.push(`<circle class="db" cx="${f(at[0])}" cy="${f(at[1])}" r="7.5"/><circle class="db-hub" cx="${f(at[0])}" cy="${f(at[1])}" r="2.5"/>`);
+          out.push(`<circle class="db-head" cx="${f(at[0])}" cy="${f(at[1])}" r="7.5"/><circle class="db-hub" cx="${f(at[0])}" cy="${f(at[1])}" r="2.5"/>`);
           break;
         case "dbHammer": {
           // thumbs-up grip seen from the side: the whole dumbbell shows, crossing the forearm like a hammer
-          const E = j.arm[1], dir = angOf(at[0] - E[0], at[1] - E[1]) + 90;
-          const a = add(at, vec(dir, 10)), b = add(at, vec(dir, -10));
-          out.push(line(a, b, "db-handle"), `<circle class="db" cx="${f(a[0])}" cy="${f(a[1])}" r="5"/><circle class="db" cx="${f(b[0])}" cy="${f(b[1])}" r="5"/>`);
+          out.push(dbSVG(at, j.arm[1]));
           break;
         }
         case "dumbbell1":
-          out.push(`<rect class="db" x="${f(at[0] - 7)}" y="${f(at[1] - 4)}" width="14" height="8" rx="3"/>`);
+          out.push(P.hang ? dbHangSVG(at) : P.end ? dbEndSVG(at) : dbSVG(at, j.arm[1]));
           break;
-        case "handle":
-          out.push(`<circle class="hub big" cx="${f(at[0])}" cy="${f(at[1])}" r="4"/>`);
+        case "handle": {
+          const ax = angOf(at[0] - j.arm[1][0], at[1] - j.arm[1][1]) + 90;
+          out.push(line(add(at, vec(ax, 7)), add(at, vec(ax, -7)), "db-handle"));
           break;
+        }
         case "cable":
           out.push(line(P.from, at, "cable"), `<circle class="pulley" cx="${P.from[0]}" cy="${P.from[1]}" r="5"/>`);
           break;
@@ -192,95 +223,170 @@
     return out.join("");
   }
 
-  function eyes(ex, j) {
-    if (ex.view === "front") {
-      return `<circle class="eye" cx="${f(j.head[0] - 3.2)}" cy="${f(j.head[1] - 1)}" r="1.5"/><circle class="eye" cx="${f(j.head[0] + 3.2)}" cy="${f(j.head[1] - 1)}" r="1.5"/>`;
-    }
-    const e = add(j.head, vec(j.faceAng, 4.6));
-    const n = add(j.head, vec(j.faceAng, 10.5));
-    return `<circle class="eye" cx="${f(e[0])}" cy="${f(e[1])}" r="1.7"/>` + line(add(j.head, vec(j.faceAng, 8)), n, "nose");
+  // ---------- Realistic figure ----------
+  const dirOf = (a, b) => angOf(b[0] - a[0], b[1] - a[1]);
+  const pt = (q) => f(q[0]) + "," + f(q[1]);
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  // A rounded, tapered body segment from a (radius ra) to b (radius rb)
+  function capsule(a, b, ra, rb, cls) {
+    const n = vec(dirOf(a, b) + 90, 1);
+    const p1 = [a[0] + n[0] * ra, a[1] + n[1] * ra], p2 = [b[0] + n[0] * rb, b[1] + n[1] * rb];
+    const p3 = [b[0] - n[0] * rb, b[1] - n[1] * rb], p4 = [a[0] - n[0] * ra, a[1] - n[1] * ra];
+    return `<path class="${cls}" d="M${pt(p1)} L${pt(p2)} A${f(rb)} ${f(rb)} 0 0 0 ${pt(p3)} L${pt(p4)} A${f(ra)} ${f(ra)} 0 0 0 ${pt(p1)} Z"/>`;
+  }
+  const polySVG = (pts, cls) => `<polygon class="${cls}" points="${pts.map(pt).join(" ")}"/>`;
+
+  // Which hands hold something (a fist), and where hands press flat on the floor, a bench or bars
+  const GRIP = { dumbbell: 2, dbTurn: 2, dumbbell1: 1, dbEnd: 1, dbHammer: 1, frontbar: 2, handle: 1, rope: 2 };
+  function gripsOf(ex) {
+    if (ex.grip) return 2;
+    let g = 0;
+    (ex.props || []).forEach((pr) => {
+      const P = typeof pr === "string" ? { kind: pr } : pr;
+      if (P.kind === "barbell" && (!P.at || P.at === "hand")) g = Math.max(g, 2);
+      else if (GRIP[P.kind]) g = Math.max(g, GRIP[P.kind]);
+    });
+    return g;
   }
 
-  // ---- Mannequin body parts ----
-  const dirOf = (a, b) => angOf(b[0] - a[0], b[1] - a[1]);
-  // Hand: palm, four separate fingers and a thumb, pointing the way the forearm points
-  function handSVG(arm, far, side, ex) {
+  // Hand: a fist around a handle, flat on a surface, or open with four fingers and a thumb
+  function handSVG(arm, far, side, ex, grip, rot) {
     const E = arm[1], c = far ? " far" : "";
     let W = arm[2], d = dirOf(E, W);
-    // a hand pressing on the floor, a bench or bars lies flat with the fingers pointing forward
     const surf = [GROUND].concat(ex && ex.view !== "front" ? ex.surfaces || [] : []).find((y) => Math.abs(W[1] - y) < 7 || (y === GROUND && W[1] > GROUND - 7));
+    let flat = false;
     if (surf != null && Math.abs(((d % 360) + 360) % 360 - 180) < 60) {
       d = side > 0 ? 90 : 270;
-      W = [W[0] - 2 * side, Math.min(W[1], surf) - 2.6];
+      W = [W[0] - 2 * side, Math.min(W[1], surf) - 2.4];
+      flat = true;
     }
     const P = (x, y) => add(add(W, vec(d, x)), vec(d + 90, y)); // x along the hand, y across it
-    const palm = [P(0, -3.4), P(0, 3.4), P(6.5, 3.9), P(6.5, -3.9)];
-    let out = `<polygon class="palm${c}" points="${palm.map((q) => f(q[0]) + "," + f(q[1])).join(" ")}"/>`;
-    [-2.9, -0.97, 0.97, 2.9].forEach((y, i) => {
-      const len = [4.6, 5.6, 5.9, 5.2][i];
-      out += line(P(6.2, y), P(6.2 + len, y * 1.06), "finger" + c);
-    });
-    out += line(P(1.8, 3.6 * side), P(6, 6.6 * side), "finger thumb" + c);
-    return out;
-  }
-  // Foot: heel, sole and toes (toe lines split the front of the foot)
-  function footSVG(leg, far, front) {
-    const A = leg[2], T = leg[3], d = dirOf(A, T), c = far ? " far" : "";
-    if (front) {
-      // seen from the front the foot points at you: a short wide foot with the toes split
-      const out = T[0] >= A[0] ? 1 : -1;
-      const a = [A[0] - 2.5 * out, A[1] + 0.5], b = [A[0] + 4.5 * out, A[1] + 0.5];
-      let s2 = line(a, b, "sole" + c);
-      [0.5, 2, 3.5].forEach((x) => { const q = A[0] + x * out; s2 += line([q, A[1] - 0.4], [q, A[1] + 3], "toe-gap"); });
-      return s2;
+    if (grip && !flat) {
+      // fist: the fingers curl around the handle, which passes through the middle of the hand
+      const fist = capsule(P(-3, 0), P(3.2, 0), 3.9, 3.7, "skin" + c);
+      if (rot != null) {
+        if (Math.cos(rot * D) > 0.2) {
+          // back of the hand toward you: a row of knuckles along the top
+          return fist + [-2.6, -0.9, 0.9, 2.6].map((y) => `<circle class="skin knuckle${c}" cx="${f(P(3.4, y)[0])}" cy="${f(P(3.4, y)[1])}" r="1.05"/>`).join("") +
+            line(P(-1.5, -2.4), P(-1.5, 2.4), "crease");
+        }
+        if (Math.cos(rot * D) < -0.2) {
+          // palm toward you: curled fingers across the handle and the thumb over them
+          return fist + [1, 2.4].map((x) => line(P(x, -3.3), P(x, 3.3), "crease")).join("") +
+            [-1.2, 1.2].map((y) => line(P(0.4, y * 2), P(3.6, y * 2), "crease")).join("") +
+            capsule(P(-1.6, 3 * side), P(1.6, -0.6 * side), 1.3, 1.1, "skin" + c);
+        }
+        // halfway: thumb on top, side of the fist toward you
+        return fist + capsule(P(2.4, -2.6), P(4.6, 0), 1.3, 1.1, "skin" + c);
+      }
+      return fist +
+        [-1.6, 0.2, 2].map((x) => line(P(x, -3.3 * side), P(x + 0.4, -1.2 * side), "crease")).join("") +
+        capsule(P(-1.8, 2.6 * side), P(2.2, 0.4 * side), 1.3, 1.1, "skin" + c);
     }
-    const P = (x, y) => add(add(A, vec(d, x)), vec(d + 90, y));
-    let out = line(P(-2.5, 0), P(9.5, 0), "sole" + c);
-    [7, 8.8, 10.4].forEach((x) => { out += line(P(x, -3.4), P(x, 3.4), "toe-gap"); });
+    let out = polySVG([P(-0.5, -3.1), P(-0.5, 3.1), P(6.2, 3.6), P(6.2, -3.6)], "skin" + c);
+    [-2.7, -0.9, 0.9, 2.7].forEach((y, i) => {
+      const len = [4.2, 5.2, 5.5, 4.8][i];
+      out += capsule(P(5.4, y), P(5.4 + len, y * 1.08), 0.95, 0.85, "skin" + c);
+    });
+    out += capsule(P(1.2, 3.1 * side), P(4.8, 6 * side), 1.15, 1, "skin" + c);
     return out;
   }
-  const limbSVG = (pts, far, kind) => {
-    const c = far ? " far" : "";
-    return line(pts[0], pts[1], `limb ${kind}-up${c}`) + line(pts[1], pts[2], `limb ${kind}-low${c}`);
-  };
-  // Torso: chest, waist and hips instead of a single stick
+  // Foot: heel, arch and toes
+  function footSVG(leg, far, front) {
+    const A = leg[2], T = leg[3], c = far ? " far" : "";
+    if (front) {
+      const o = T[0] >= A[0] ? 1 : -1;
+      return capsule([A[0] - 2 * o, A[1] - 0.2], [A[0] + 4 * o, A[1] - 0.2], 2.8, 2.8, "skin" + c) +
+        [1.2, 2.6, 4].map((x) => line([A[0] + x * o, A[1] + 0.4], [A[0] + x * o, A[1] + 2.4], "crease")).join("");
+    }
+    const d = dirOf(A, T);
+    const P = (x, y) => add(add(A, vec(d, x)), vec(d + 90, y));
+    return capsule(P(-2.2, -0.6), P(9.2, -0.2), 3, 2.2, "skin" + c) +
+      [7.4, 8.9].map((x) => line(P(x, -2.4), P(x, 0.6), "crease")).join("");
+  }
+  // Arm: shoulder and upper arm in a T-shirt sleeve, bare forearm
+  function armSVG(arm, far) {
+    const c = far ? " far" : "", [S, E, W] = arm;
+    return capsule(E, W, 3.5, 2.6, "skin" + c) + capsule(S, E, 4.6, 3.6, "skin" + c) + capsule(S, mix(S, E, 0.5), 5.6, 4.9, "shirt" + c);
+  }
+  // Leg: shorts over the hips and upper thigh, bare knee and calf
+  function legSVG(leg, far) {
+    const c = far ? " far" : "", [H, K, A] = leg;
+    const calf = add(mix(K, A, 0.3), vec(dirOf(K, A) + 90, 0));
+    return capsule(K, A, 4.3, 2.7, "skin" + c) + capsule(K, calf, 4.4, 4.6, "skin" + c) +
+      capsule(H, K, 6.3, 4.5, "skin" + c) + capsule(H, mix(H, K, 0.55), 7, 5.9, "shorts" + c);
+  }
+  // Torso: chest, waist and hips in a T-shirt, with shorts at the hips
   function torsoSVG(j, front) {
     const H = j.H, S = j.S, len = Math.hypot(S[0] - H[0], S[1] - H[1]) || 1;
     const u = [(S[0] - H[0]) / len, (S[1] - H[1]) / len];
     let n = [-u[1], u[0]];
     const fv = vec(j.faceAng, 1);
     if (!front && n[0] * fv[0] + n[1] * fv[1] < 0) n = [-n[0], -n[1]];
-    // [position along the spine, width toward the front, width toward the back]
     const prof = front
-      ? [[0, 9, 9], [0.45, 7.5, 7.5], [0.78, 11, 11], [1, 12, 12]]
-      : [[0, 6.5, 7.5], [0.45, 5.5, 5], [0.78, 8, 6], [1, 6, 6]];
+      ? [[-0.05, 9.5, 9.5], [0.45, 8, 8], [0.78, 11.5, 11.5], [1, 12.5, 12.5]]
+      : [[-0.05, 7, 8], [0.45, 6, 5.5], [0.78, 8.5, 6.5], [1, 6.5, 6.5]];
     const at = (p, w) => [H[0] + u[0] * len * p + n[0] * w, H[1] + u[1] * len * p + n[1] * w];
-    const pts = prof.map(([p, a]) => at(p, a)).concat(prof.slice().reverse().map(([p, , b]) => at(p, -b)));
-    return `<polygon class="body" points="${pts.map((q) => f(q[0]) + "," + f(q[1])).join(" ")}"/>`;
+    const shape = (pr) => pr.map(([p, a]) => at(p, a)).concat(pr.slice().reverse().map(([p, , b]) => at(p, -b)));
+    const wAt = (p, i) => { for (let q = 0; q < prof.length - 1; q++) { const [p0, ...a] = prof[q], [p1, ...b] = prof[q + 1]; if (p <= p1) return a[i] + (b[i] - a[i]) * ((p - p0) / (p1 - p0)); } return prof[prof.length - 1][i + 1]; };
+    const shorts = [[-0.08, wAt(-0.05, 0) + 0.6, wAt(-0.05, 1) + 0.6], [0.24, wAt(0.24, 0) + 0.6, wAt(0.24, 1) + 0.6]];
+    return polySVG(shape(prof), "shirt") + polySVG(shape(shorts), "shorts") +
+      (front ? line(at(0.24, -wAt(0.24, 1)), at(0.24, wAt(0.24, 0)), "waistband") : line(at(0.24, -wAt(0.24, 1) - 0.6), at(0.24, wAt(0.24, 0) + 0.6), "waistband"));
+  }
+  // Head with hair, ear and face
+  function headSVG(ex, j) {
+    const front = ex.view === "front", C = j.head, r = 9;
+    const s = front ? 1 : (Math.sin(j.faceAng * D) >= 0 ? 1 : -1);
+    const fa = j.faceAng, upA = front ? fa - 90 : fa - 90 * s;
+    const at = (fw, up) => add(add(C, front ? vec(upA + 90, fw) : vec(fa, fw)), vec(upA, up));
+    let out = `<circle class="skin" cx="${f(C[0])}" cy="${f(C[1])}" r="${r}"/>`;
+    if (front) {
+      const a = add(C, vec(upA - 78, r + 0.4)), b = add(C, vec(upA + 78, r + 0.4)), q = add(C, vec(upA, 3.4));
+      out += `<path class="hair" d="M${pt(a)} A${r + 0.4} ${r + 0.4} 0 0 1 ${pt(b)} Q${pt(q)} ${pt(a)} Z"/>`;
+      [-1, 1].forEach((x) => {
+        const e = at(3.3 * x, 0.6);
+        out += `<circle class="eye" cx="${f(e[0])}" cy="${f(e[1])}" r="1.25"/>` + line(at(2 * x, 3.1), at(4.6 * x, 3.3), "brow");
+        const ear = at(9.2 * x, 0);
+        out += `<ellipse class="skin" cx="${f(ear[0])}" cy="${f(ear[1])}" rx="1.6" ry="2.6"/>`;
+      });
+      out += line(at(-2, -4.4), at(2, -4.4), "mouth");
+      return out;
+    }
+    const a = add(C, vec(fa - 40 * s, r + 0.5)), b = add(C, vec(fa - 205 * s, r + 0.3)), q = add(C, vec(fa - 120 * s, 1.5));
+    out += `<path class="hair" d="M${pt(a)} A${r + 0.4} ${r + 0.4} 0 0 ${s > 0 ? 0 : 1} ${pt(b)} Q${pt(q)} ${pt(a)} Z"/>`;
+    const ear = at(-1.2, -0.6);
+    out += `<ellipse class="skin" cx="${f(ear[0])}" cy="${f(ear[1])}" rx="1.9" ry="2.6" transform="rotate(${f(upA)} ${f(ear[0])} ${f(ear[1])})"/>`;
+    const e = at(5.4, 1);
+    out += `<circle class="eye" cx="${f(e[0])}" cy="${f(e[1])}" r="1.3"/>` + line(at(3.9, 3.6), at(7.1, 3.3), "brow");
+    out += polySVG([at(8.4, 0.6), at(10.6, -2.2), at(8.3, -2.9)], "skin");
+    out += line(at(5.6, -4.6), at(7.6, -4.3), "mouth");
+    return out;
   }
 
   function figureSVG(ex, pose, k = 0, path) {
     const j = solve(pose, ex);
     const props = ex.props || [];
     const front = ex.view === "front";
-    const head = `<circle class="head" cx="${f(j.head[0])}" cy="${f(j.head[1])}" r="9"/>`;
     const farSide = !front;
-    const legs2 = ex.noLegs ? "" : limbSVG(j.leg2, farSide, "leg") + footSVG(j.leg2, farSide, front);
-    const legs = ex.noLegs ? "" : limbSVG(j.leg, false, "leg") + footSVG(j.leg, false, front);
     const side = front ? 1 : (Math.sin(j.faceAng * D) >= 0 ? 1 : -1);
+    const grips = gripsOf(ex);
+    const legs2 = ex.noLegs ? "" : legSVG(j.leg2, farSide) + footSVG(j.leg2, farSide, front);
+    const legs = ex.noLegs ? "" : legSVG(j.leg, false) + footSVG(j.leg, false, front);
+    const neck = capsule(j.S, mix(j.S, j.head, 0.7), 3.4, 3.2, "skin");
     return (
       (ex.noGround ? "" : `<line class="ground" x1="-200" y1="${GROUND + 1}" x2="400" y2="${GROUND + 1}"/>`) +
       drawProps(props.filter((p) => p.back), j, k) +
       (path || "") +
-      limbSVG(j.arm2, farSide, "arm") + (front ? "" : handSVG(j.arm2, true, side, ex)) + legs2 +
-      line(j.S, j.head, "neck") +
-      torsoSVG(j, front) +
-      (front ? line(j.arm2[0], j.arm[0], "torso") + (ex.noLegs ? "" : line(j.leg2[0], j.leg[0], "torso")) : "") +
-      head + eyes(ex, j) +
-      legs + limbSVG(j.arm, false, "arm") +
+      (front ? "" : armSVG(j.arm2, true) + handSVG(j.arm2, true, side, ex, grips >= 1)) +
+      legs2 + legs +
+      (front && !ex.noLegs ? capsule(j.leg2[0], j.leg[0], 6.4, 6.4, "shorts") : "") +
+      neck + torsoSVG(j, front) +
+      (front ? capsule(j.arm2[0], j.arm[0], 5.8, 5.8, "shirt") : "") +
+      headSVG(ex, j) +
+      (front ? armSVG(j.arm2, false) : "") + armSVG(j.arm, false) +
       drawProps(props.filter((p) => !p.back && p.kind !== "shadow"), j, k) +
       // hands go on top of what they hold, so the fingers wrap the handle
-      (front ? handSVG(j.arm2, false, -1, ex) : "") + handSVG(j.arm, false, side, ex)
+      (front ? handSVG(j.arm2, false, -1, ex, grips >= 1, j.rot) : "") + handSVG(j.arm, false, side, ex, grips >= 1, j.rot)
     );
   }
 
@@ -345,7 +451,7 @@
   });
   def({
     id: "goblet", name: "Goblet Squat", match: /goblet/i, muscles: ["Quads", "Glutes", "Core"], track: "hip", eb: "d",
-    props: ["dumbbell1"],
+    props: [{ kind: "dumbbell1", hang: true }],
     frames: [
       { ...FEET, hip: [100, 111], t: 0, handS: [13, 13], label: "Hold the weight at your chest" },
       { ...FEET, hip: [80, 150], t: 24, handS: [13, 13], label: "Sit down between your knees" },
@@ -513,7 +619,7 @@
   });
   def({
     id: "dbbench", name: "Dumbbell Bench Press", match: /^(?!.*incline).*(dumbbell (bench|chest) press|\bdb (bench|press)\b)/i, muscles: ["Chest", "Triceps", "Front shoulders"], track: "hand",
-    props: [...BENCH, "dumbbell"], frames: benchFrames(true),
+    props: [...BENCH, { kind: "dumbbell", end: true }], frames: benchFrames(true),
     steps: ["Sit with dumbbells on your knees, lie back and bring them over your chest.", "Lower them to the sides of your chest.", "Press them back up and slightly together.", "Keep your feet planted and back flat."],
     tip: "Start light — dumbbells need more balance than a bar.", mistake: "Letting the dumbbells drift too low and wide.",
   });
@@ -528,7 +634,7 @@
   ];
   def({
     id: "inclinedb", name: "Incline Dumbbell Press", match: /incline (dumbbell|db)/i, muscles: ["Upper chest", "Front shoulders", "Triceps"], track: "hand",
-    props: [...INCLINE, "dumbbell"], frames: inclineFrames(true),
+    props: [...INCLINE, { kind: "dumbbell", end: true }], frames: inclineFrames(true),
     steps: ["Set the bench to about 30° and sit back with a dumbbell on each knee.", "Lie back and press them over your shoulders.", "Lower them to the sides of your upper chest.", "Press back up, slightly together."],
     tip: "A low incline (30°) hits the chest better than a steep one.", mistake: "Bench too steep — it turns into a shoulder press.",
   });
@@ -541,7 +647,7 @@
   def({
     id: "dbfly", name: "Dumbbell Fly", match: /^(?!.*(rear|reverse|cable|machine|pec deck)).*(\bfly\b|\bflyes?\b|\bflies\b)/i, muscles: ["Chest"],
     view: "front", noLegs: true, viewNote: "Lying on your back, seen from your feet",
-    props: [{ kind: "rect", x: 80, y: 150, w: 40, h: 9, back: true }, { kind: "line", a: [100, 159], b: [100, 186], back: true }, "dumbbell"],
+    props: [{ kind: "rect", x: 80, y: 150, w: 40, h: 9, back: true }, { kind: "line", a: [100, 159], b: [100, 186], back: true }, { kind: "dumbbell", end: true }],
     frames: [
       { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: -12, fa: -8, label: "Lying on the bench, weights together above chest" },
       { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: 98, fa: 72, label: "Open wide in an arc, soft elbows" },
@@ -588,18 +694,19 @@
   ];
   def({
     id: "arnold", name: "Arnold Press", match: /arnold press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view — palms turn as you press",
+    view: "front", anchor: { ground: 100 }, props: ["dbTurn"], viewNote: "Front view — watch the palms turn",
     frames: [
-      { ...STAND, ua: 198, fa: 4, al: 0.85, label: "Weights at chin, palms facing you" },
-      { ...STAND, ua: 112, fa: 6, label: "Open elbows out, palms turn forward" },
-      { ...STAND, ua: 14, fa: 6, label: "Press straight overhead" },
+      { ...STAND, ua: 183, fa: 1, al: 0.82, rot: 0, label: "Weights at chin, palms facing you" },
+      { ...STAND, ua: 132, fa: 4, al: 0.95, rot: 90, label: "Elbows open out, palms turning" },
+      { ...STAND, ua: 100, fa: 4, rot: 180, label: "Palms now face forward" },
+      { ...STAND, ua: 14, fa: 6, rot: 180, label: "Press straight overhead" },
     ],
     steps: ["Hold the dumbbells in front of your chin, palms facing you, elbows in front.", "Open your elbows out to the sides so your palms turn to face forward.", "Keep turning as you press straight up overhead.", "Reverse it on the way down: lower, then turn your palms back to face you."],
     tip: "One smooth move — turn and press together.", mistake: "Going too heavy and arching the lower back.",
   });
   def({
     id: "dbpress", name: "Dumbbell Shoulder Press", match: /dumbbell (shoulder|overhead) press|seated (shoulder|dumbbell) press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
-    props: ["dumbbell"], frames: ohpFrames,
+    props: [{ kind: "dumbbell", end: true }], frames: ohpFrames,
     steps: ["Hold the dumbbells at shoulder height, palms forward.", "Brace your belly and squeeze your glutes.", "Press straight up until your arms are straight.", "Lower back to your shoulders with control."],
     tip: "Seated with back support is easiest to learn.", mistake: "Arching the lower back to push the weight up.",
   });
@@ -611,7 +718,7 @@
   });
   def({
     id: "lateral", name: "Lateral Raise", match: /lateral raises?|side raises?/i, muscles: ["Side shoulders"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view",
     frames: [
       { ...STAND, ua: 172, fa: 174, label: "Arms by your sides" },
       { ...STAND, ua: 90, fa: 96, label: "Raise out to shoulder height" },
@@ -631,7 +738,7 @@
   });
   def({
     id: "frontraise", name: "Front Raise", match: /front raises?/i, muscles: ["Front shoulders"], track: "hand",
-    anchor: { foot: [100, 181] }, props: ["dumbbell"],
+    anchor: { foot: [100, 181] }, props: [{ kind: "dumbbell", end: true }],
     frames: [
       { ...STAND, ua: 176, fa: 176, label: "Weights at your thighs" },
       { ...STAND, ua: 88, fa: 88, label: "Raise to shoulder height" },
@@ -641,7 +748,7 @@
   });
   def({
     id: "reardelt", name: "Rear Delt Fly", match: /rear delt|reverse fly|reverse pec/i, muscles: ["Rear shoulders", "Upper back"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view, bent forward",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view, bent forward",
     frames: [
       { t: 0, tl: 0.28, hd: 180, hl: 8, ua: 180, fa: 180, th: 172, sh: 190, label: "Bent forward, arms hanging" },
       { t: 0, tl: 0.28, hd: 180, hl: 8, ua: 94, fa: 98, th: 172, sh: 190, label: "Raise arms out to the sides" },
@@ -661,7 +768,7 @@
   });
   def({
     id: "shrug", name: "Shrugs", match: /shrugs?/i, muscles: ["Traps"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view",
     frames: [
       { ...STAND, ua: 176, fa: 180, label: "Arms long, shoulders down" },
       { ...STAND, ua: 176, fa: 180, sy: 9, label: "Shoulders up to your ears" },
@@ -672,7 +779,7 @@
 
   // ---- Back ----
   def({
-    id: "chinup", name: "Chin-Up", match: /chin[- ]?ups?|underhand pull[- ]?ups?/i, muscles: ["Lats", "Biceps", "Upper back"], track: "shoulder",
+    id: "chinup", name: "Chin-Up", grip: true, match: /chin[- ]?ups?|underhand pull[- ]?ups?/i, muscles: ["Lats", "Biceps", "Upper back"], track: "shoulder",
     anchor: { hand: [110, 18] }, noGround: true, viewNote: "Grip: palms face you, hands shoulder-width",
     props: [{ kind: "line", a: [60, 18], b: [160, 18], cls: "gear-line thick", back: true }],
     frames: [
@@ -683,7 +790,7 @@
     tip: "Chin-ups use more biceps — usually a bit easier than pull-ups.", mistake: "Kicking the legs or only doing half reps.",
   });
   def({
-    id: "pullup", name: "Pull-Up", match: /pull[- ]?ups?|muscle[- ]?ups?/i, muscles: ["Lats", "Upper back", "Biceps"], track: "shoulder",
+    id: "pullup", name: "Pull-Up", grip: true, match: /pull[- ]?ups?|muscle[- ]?ups?/i, muscles: ["Lats", "Upper back", "Biceps"], track: "shoulder",
     view: "front", noGround: true, eb: "d", viewNote: "Front view — wide grip, palms face away",
     props: [{ kind: "line", a: [42, 18], b: [158, 18], cls: "gear-line thick", back: true }],
     frames: [
@@ -738,7 +845,7 @@
   // ---- Arms ----
   def({
     id: "preacher", name: "Preacher Curl", match: /preacher|scott curl/i, muscles: ["Biceps"], track: "hand",
-    anchor: { hip: [80, 140] }, props: [...SEAT(62, 143, 34), { kind: "line", a: [92, 101], b: [117, 128], cls: "gear-line thick", back: true }, { kind: "line", a: [114, 128], b: [114, 186], back: true }, "dumbbell1"],
+    anchor: { hip: [80, 140] }, props: [...SEAT(62, 143, 34), { kind: "line", a: [92, 101], b: [117, 128], cls: "gear-line thick", back: true }, { kind: "line", a: [114, 128], b: [114, 186], back: true }, { kind: "dumbbell1", end: true }],
     frames: [
       { t: 10, th: 90, sh: 180, ua: 140, fa: 140, label: "Upper arm flat on the pad" },
       { t: 10, th: 90, sh: 180, ua: 140, fa: 8, label: "Curl up, upper arm stays on pad" },
@@ -798,7 +905,7 @@
   });
   def({
     id: "ohtri", name: "Overhead Triceps Extension", match: /overhead (triceps|tricep) extension|french press/i, muscles: ["Triceps"], track: "hand",
-    anchor: { foot: [100, 181] }, props: ["dumbbell1"],
+    anchor: { foot: [100, 181] }, props: [{ kind: "dumbbell1", hang: true }],
     frames: [
       { ...STAND, ua: 2, fa: 2, label: "Weight straight overhead" },
       { ...STAND, ua: 2, fa: -168, label: "Lower behind your head" },
@@ -819,7 +926,7 @@
     tip: "Start with 20–30 seconds and build up.", mistake: "Hips too high or sagging down.",
   });
   def({
-    id: "legraise", name: "Hanging Leg Raise", match: /leg raises?|knee raises?|toes to bar/i, muscles: ["Abs", "Hip flexors"], track: "ankle",
+    grip: true, id: "legraise", name: "Hanging Leg Raise", match: /leg raises?|knee raises?|toes to bar/i, muscles: ["Abs", "Hip flexors"], track: "ankle",
     anchor: { hand: [110, 18] }, noGround: true, props: [{ kind: "line", a: [60, 18], b: [160, 18], cls: "gear-line thick", back: true }],
     frames: [
       { t: 0, ua: 0, fa: 0, th: 180, sh: 180, ft: 120, label: "Hang still" },
@@ -897,7 +1004,7 @@
   ];
   const TREAD = [{ kind: "rect", x: 30, y: 184, w: 150, h: 6, back: true }, { kind: "line", a: [168, 184], b: [176, 112], cls: "gear-line thick", back: true }, { kind: "line", a: [176, 112], b: [150, 106], cls: "gear-line", back: true }];
   def({
-    id: "inclinewalk", name: "Incline Walk", match: /incline (walk|treadmill)|hill walk/i, muscles: ["Heart", "Glutes", "Calves"],
+    id: "inclinewalk", grip: true, name: "Incline Walk", match: /incline (walk|treadmill)|hill walk/i, muscles: ["Heart", "Glutes", "Calves"],
     anchor: { ground: 98 }, loop: true, dur: 640, noGround: true,
     props: [{ kind: "line", a: [24, 196], b: [182, 176], cls: "gear-line thick", back: true }, { kind: "line", a: [170, 178], b: [178, 106], cls: "gear-line thick", back: true }, { kind: "line", a: [178, 106], b: [152, 100], cls: "gear-line", back: true }],
     frames: WALK.map((p) => ({ ...p, t: 10 })),
@@ -905,19 +1012,19 @@
     tip: "Holding the rails makes it much easier than it looks — let go!", mistake: "Leaning back while gripping the handles.",
   });
   def({
-    id: "treadmill", name: "Treadmill Run", match: /treadmill/i, muscles: ["Heart", "Legs"],
+    id: "treadmill", grip: true, name: "Treadmill Run", match: /treadmill/i, muscles: ["Heart", "Legs"],
     anchor: { ground: 96 }, loop: true, dur: 430, props: TREAD, frames: RUN,
     steps: ["Start slow to warm up for 3–5 minutes.", "Stand tall, look ahead, not down.", "Land under your hips with short quick steps.", "Hold the rails only to get on and off."],
     tip: "Use the safety clip so the belt stops if you slip.", mistake: "Holding the rails and leaning back.",
   });
   def({
-    id: "run", name: "Running", match: /\b(run|running|jog|jogging|sprints?)\b/i, muscles: ["Heart", "Legs"],
+    id: "run", grip: true, name: "Running", match: /\b(run|running|jog|jogging|sprints?)\b/i, muscles: ["Heart", "Legs"],
     anchor: { ground: 100 }, loop: true, dur: 430, frames: RUN,
     steps: ["Warm up with a few minutes of walking.", "Run tall with relaxed shoulders.", "Short, light steps landing under your hips.", "Breathe steadily — you should be able to talk in short sentences."],
     tip: "New to running? Try run 1 min / walk 1 min.", mistake: "Big over-striding steps landing on the heels.",
   });
   def({
-    id: "stairs", name: "Stair Climber", match: /stair ?climber|stairmaster|stepper|step[- ]?ups?|stairs?/i, muscles: ["Glutes", "Quads", "Heart"],
+    id: "stairs", grip: true, name: "Stair Climber", match: /stair ?climber|stairmaster|stepper|step[- ]?ups?|stairs?/i, muscles: ["Glutes", "Quads", "Heart"],
     loop: true, dur: 650, props: ["steps"], kb: "f", kb2: "f",
     frames: [
       { hip: [100, 102], t: 8, ua: 160, fa: 120, ua2: 200, fa2: 160, foot: [114, 137], foot2: [82, 153], ft2: 90, label: "Step up with your whole foot" },
@@ -928,7 +1035,7 @@
   });
   const ELLIPSE = (a) => [100 + 22 * Math.cos(a * D), 170 + 7 * Math.sin(a * D)];
   def({
-    id: "elliptical", name: "Elliptical", match: /elliptical|cross ?trainer/i, muscles: ["Heart", "Legs", "Arms"],
+    id: "elliptical", grip: true, name: "Elliptical", match: /elliptical|cross ?trainer/i, muscles: ["Heart", "Legs", "Arms"],
     loop: true, dur: 380, eb: "d",
     props: [{ kind: "rect", x: 64, y: 178, w: 90, h: 6, back: true }, { kind: "line", a: [140, 182], b: [140, 60], cls: "gear-line thick", back: true }],
     frames: [0, 90, 180, 270].map((a, i) => ({
@@ -940,7 +1047,7 @@
     tip: "Pedal backwards sometimes to work the legs differently.", mistake: "Leaning on the handles and only moving the legs.",
   });
   def({
-    id: "walk", name: "Walking", match: /\b(walk|walking|hike|hiking)\b/i, muscles: ["Heart", "Legs"],
+    id: "walk", grip: true, name: "Walking", match: /\b(walk|walking|hike|hiking)\b/i, muscles: ["Heart", "Legs"],
     anchor: { ground: 100 }, loop: true, dur: 620, frames: WALK,
     steps: ["Stand tall, shoulders relaxed.", "Step heel to toe at a brisk pace.", "Swing your arms naturally.", "Keep a pace where you're slightly out of breath."],
     tip: "Aim for 20–30 minutes; brisk is better than long and slow.", mistake: "Hunching over or looking at your phone.",
@@ -955,7 +1062,7 @@
   ];
   const PEDAL = (a) => [92 + 14 * Math.cos(a * D), 166 + 14 * Math.sin(a * D)];
   def({
-    id: "bike", name: "Cycling", match: /\b(cycling|cycle|bike|biking|spin)\b|stationary bike/i, muscles: ["Heart", "Quads", "Glutes"],
+    id: "bike", grip: true, name: "Cycling", match: /\b(cycling|cycle|bike|biking|spin)\b|stationary bike/i, muscles: ["Heart", "Quads", "Glutes"],
     loop: true, dur: 300, props: BIKE, eb: "d",
     frames: [0, 90, 180, 270].map((a, i) => ({
       hip: [66, 114], t: 38, foot: PEDAL(a), foot2: PEDAL(a + 180), hand: [143, 94],
@@ -965,7 +1072,7 @@
     tip: "Seat height at your hip bone when standing next to the bike.", mistake: "Seat too low, so knees stay very bent.",
   });
   def({
-    id: "rower", name: "Rowing Machine", match: /rowing machine|\brower\b|\berg\b|\browing\b/i, muscles: ["Back", "Legs", "Heart"],
+    id: "rower", grip: true, name: "Rowing Machine", match: /rowing machine|\brower\b|\berg\b|\browing\b/i, muscles: ["Back", "Legs", "Heart"],
     dur: 800, hold: 150, kb: "u", eb: "d", track: "hip",
     props: [{ kind: "rect", x: 20, y: 172, w: 160, h: 6, back: true }, { kind: "line", a: [150, 174], b: [158, 148], cls: "gear-line thick", back: true }, { kind: "cable", from: [176, 150] }, "handle"],
     frames: [
@@ -1017,6 +1124,7 @@
       const j = solve(p, ex);
       grow(j.head, 11);
       [j.S, j.H, ...j.arm, ...j.arm2, ...(ex.noLegs ? [] : [...j.leg, ...j.leg2])].forEach((q) => grow(q, 5));
+      [j.arm[2], j.arm2[2]].forEach((q) => grow(q, 10)); // fingers and dumbbell heads reach past the wrist
       (ex.props || []).forEach((pr) => {
         if (pr === "barbell" || pr.kind === "barbell") grow(pr.at === "hip" ? j.H : j.arm[2], (pr.r || 14) + 2);
         if (!withGear) return;
@@ -1025,6 +1133,8 @@
       });
     });
     if (withGear && !ex.noGround) y1 = Math.max(y1, GROUND + 3);
+    // leave room above the head for the caption pill
+    if (withGear && ex.viewNote) y0 -= Math.max(x1 - x0, y1 - y0) * 0.1 + 6;
     const pad = withGear ? 10 : 4;
     const side = Math.max(x1 - x0, y1 - y0) + pad * 2;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;

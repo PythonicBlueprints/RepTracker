@@ -527,3 +527,21 @@ body.no-scroll { overflow: hidden; }
 .dot-path { display: inline-block; width: 22px; border-top: 2px dashed #ffd166; }
 .guide-btns .btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .guide-phase span:first-child { min-width: 0; }
+
+/* Realistic demo figure */
+.fig .skin { fill: #e3ac84; stroke: #8f5c3d; stroke-width: .7; stroke-linejoin: round; }
+.fig .skin.far { fill: #b9825b; stroke: #6e432a; }
+.fig .shirt { fill: #7c5cff; stroke: #33228a; stroke-width: .7; stroke-linejoin: round; }
+.fig .shirt.far { fill: #5a45c2; stroke: #261868; }
+.fig .shorts { fill: #2e3547; stroke: #12151d; stroke-width: .7; stroke-linejoin: round; }
+.fig .shorts.far { fill: #242a39; }
+.fig .waistband { stroke: #12151d; stroke-width: 1; }
+.fig .hair { fill: #2b1d15; }
+.fig .eye { fill: #1c1410; }
+.fig .brow { stroke: #2b1d15; stroke-width: 1.1; stroke-linecap: round; }
+.fig .mouth { stroke: #8a4636; stroke-width: .9; stroke-linecap: round; }
+.fig .crease { stroke: #8f5c3d; stroke-width: .55; stroke-linecap: round; }
+.fig .db-head { fill: #2a2f3a; stroke: #a3aabb; stroke-width: .9; stroke-linejoin: round; }
+.fig .db-handle { stroke: #c9ced9; stroke-width: 2.6; stroke-linecap: round; }
+.fig.thumb .crease, .fig.thumb .brow, .fig.thumb .mouth, .fig.thumb .waistband { display: none; }
+.fig .knuckle { stroke-width: .6; }
