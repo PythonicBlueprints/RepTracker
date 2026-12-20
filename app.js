@@ -1139,6 +1139,8 @@
     $("#guideTip").textContent = g.tip;
     $("#guideMistake").textContent = g.mistake;
     $("#guidePlay").textContent = "⏸ Pause";
+    $("#guideSlow").textContent = "🐢 Slow";
+    $(".guide-legend").classList.toggle("hidden", !g.track || !!g.loop);
     guidePlayer?.stop();
     guidePlayer = window.RepGuide.play($("#guideStage"), g, (label) => ($("#guidePhase").textContent = label));
     $("#guideSheet").classList.remove("hidden");
@@ -1153,6 +1155,10 @@
   on("#guideDone", "click", closeGuide);
   on("#guideSheet", "click", (e) => {
     if (e.target.id === "guideSheet") closeGuide();
+  });
+  on("#guideSlow", "click", () => {
+    if (!guidePlayer) return;
+    $("#guideSlow").textContent = guidePlayer.slow() ? "🐇 Normal" : "🐢 Slow";
   });
   on("#guidePlay", "click", () => {
     if (!guidePlayer) return;

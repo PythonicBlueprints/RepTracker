@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
 </head>
 <body>
   <header class="topbar">
@@ -183,11 +183,12 @@
       <p class="muted small" id="guideAlso"></p>
       <div class="guide-muscles" id="guideMuscles"></div>
       <div class="guide-stage" id="guideStage"></div>
-      <div class="guide-phase"><span id="guidePhase"></span><button type="button" class="btn small ghost" id="guidePlay">⏸ Pause</button></div>
+      <div class="guide-phase"><span id="guidePhase"></span><span class="guide-btns"><button type="button" class="btn small ghost" id="guideSlow">🐢 Slow</button><button type="button" class="btn small ghost" id="guidePlay">⏸ Pause</button></span></div>
+      <p class="muted small guide-legend"><span class="dot-path"></span> dotted line = the path the weight (or body) should follow</p>
+      <div class="guide-note warn">⚠️ <b>Avoid:</b> <span id="guideMistake"></span></div>
       <h3 class="guide-h">How to do it</h3>
       <ol class="guide-steps" id="guideSteps"></ol>
       <div class="guide-note good">💡 <b>Tip:</b> <span id="guideTip"></span></div>
-      <div class="guide-note warn">⚠️ <b>Avoid:</b> <span id="guideMistake"></span></div>
       <p class="muted small center">Start light and focus on form. If something hurts (not just burns), stop.</p>
     </div>
   </div>
@@ -212,7 +213,7 @@
     });
     document.getElementById("crashFix").onclick = window.__repFix;
   </script>
-  <script src="guide.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="guide.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
