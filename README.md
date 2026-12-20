@@ -7,6 +7,7 @@ A simple workout tracker that works like an app on your phone. Pick your split (
 - **History**: every workout grouped by month. You can edit or delete a workout, or use **Repeat today** to load it again.
 - **Progress**: for any exercise, see your best weight, estimated 1RM (Epley formula), % change, and a chart of top weight, 1RM or volume.
 - **Splits (on the Log tab)**: pick a split, tap **+ Custom split** to make your own, or **✏️ Edit split** to rename it, add or remove days and set each day's exercises (one per line). Other settings (units, cute reminders, backups) are behind the ⚙️ button at the top.
+- **How-to demos**: tap the small picture next to an exercise (or "How to do it" on Progress) to see an animated stick-figure demo with steps, a tip and a common mistake to avoid. Drawn in code, so it works offline.
 - kg / lb setting, backup **export/import** (JSON), and it works **offline**.
 
 Your data is saved in your browser on your device (localStorage). Nothing is sent to a server. Export a backup to move your data to another device.

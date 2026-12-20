@@ -451,3 +451,46 @@ body.no-scroll { overflow: hidden; }
 .drop-body { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; animation: dropIn .2s ease; }
 .drop-body > .card { margin: 0; }
 @keyframes dropIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Exercise guide figures */
+.fig .limb { fill: none; stroke: var(--accent-2); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.fig .limb.far { stroke: #5a49b0; }
+.fig .torso { stroke: var(--accent-2); stroke-width: 12; stroke-linecap: round; }
+.fig .head { fill: var(--accent-2); }
+.fig .ground { stroke: var(--border); stroke-width: 2; }
+.fig .plate { fill: #2a2f3c; stroke: #c9ced9; stroke-width: 3; }
+.fig .hub { fill: #c9ced9; }
+.fig .hub.big { fill: #c9ced9; }
+.fig .db { fill: #c9ced9; }
+.fig .gear { fill: #3a4050; }
+.fig .gear-line { stroke: #3a4050; stroke-width: 4; stroke-linecap: round; }
+.fig .gear-line.thick { stroke-width: 7; }
+.fig .cable { fill: none; stroke: #8b92a5; stroke-width: 1.6; stroke-dasharray: 3 2; }
+.fig .pulley { fill: #3a4050; stroke: #8b92a5; stroke-width: 1.5; }
+.fig .pad { fill: #3a4050; stroke: #8b92a5; stroke-width: 1.5; }
+.fig .water { fill: none; stroke: #3b82c4; stroke-width: 2.5; opacity: .8; }
+
+/* Exercise guide: card thumbnail, progress link, sheet */
+.guide-thumb { flex-shrink: 0; width: 48px; height: 48px; padding: 3px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); position: relative; overflow: hidden; cursor: pointer; }
+.guide-thumb svg { width: 100%; height: 100%; display: block; }
+.guide-thumb .play { position: absolute; right: 2px; bottom: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 7px; line-height: 15px; text-align: center; padding-left: 1px; }
+.guide-thumb:active { transform: scale(.96); }
+.fig.thumb .ground, .fig.thumb .cable, .fig.thumb .pulley { display: none; }
+.howto-link { margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.howto-link svg { width: 48px; height: 48px; flex-shrink: 0; }
+.howto-link span { display: flex; flex-direction: column; }
+.howto-link small { font-size: 12px; }
+.guide-card h2 { font-size: 20px; }
+.guide-card > p#guideAlso { margin: 2px 0 6px; }
+.guide-card > p#guideAlso:empty { display: none; }
+.guide-muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: rgba(124, 92, 255, .16); color: var(--accent-2); }
+.guide-stage { background: radial-gradient(circle at 50% 40%, #1f2330, var(--bg)); border: 1px solid var(--border); border-radius: 16px; aspect-ratio: 1 / 1; max-height: 46vh; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
+.fig-stage, .fig-stage svg { width: 100%; height: 100%; display: block; }
+.guide-phase { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 2px 4px; }
+.guide-phase span { font-weight: 700; color: var(--accent-2); }
+.guide-h { font-size: 16px; margin: 14px 2px 6px; }
+.guide-steps { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.guide-note { padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; font-size: 14px; }
+.guide-note.good { background: rgba(47, 191, 113, .12); }
+.guide-note.warn { background: rgba(239, 84, 102, .12); }
