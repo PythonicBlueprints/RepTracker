@@ -462,6 +462,8 @@ body.no-scroll { overflow: hidden; }
 .fig .hub { fill: #c9ced9; }
 .fig .hub.big { fill: #c9ced9; }
 .fig .db { fill: #c9ced9; }
+.fig .db-hub { fill: #5b6170; }
+.fig .db-handle { stroke: #c9ced9; stroke-width: 3.5; stroke-linecap: round; }
 .fig .gear { fill: #3a4050; }
 .fig .gear-line { stroke: #3a4050; stroke-width: 4; stroke-linecap: round; }
 .fig .gear-line.thick { stroke-width: 7; }

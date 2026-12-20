@@ -137,6 +137,17 @@
           out.push(line([a[0] - 26, a[1]], [b[0] + 26, b[1]], "bar"), `<rect class="plate-side" x="${f(a[0] - 34)}" y="${f(a[1] - 13)}" width="7" height="26" rx="2"/><rect class="plate-side" x="${f(b[0] + 27)}" y="${f(b[1] - 13)}" width="7" height="26" rx="2"/>`);
           break;
         }
+        case "dbEnd":
+          // palms-up grip seen from the side: the dumbbell points at you, so you see its round end
+          out.push(`<circle class="db" cx="${f(at[0])}" cy="${f(at[1])}" r="7.5"/><circle class="db-hub" cx="${f(at[0])}" cy="${f(at[1])}" r="2.5"/>`);
+          break;
+        case "dbHammer": {
+          // thumbs-up grip seen from the side: the whole dumbbell shows, crossing the forearm like a hammer
+          const E = j.arm[1], dir = angOf(at[0] - E[0], at[1] - E[1]) + 90;
+          const a = add(at, vec(dir, 10)), b = add(at, vec(dir, -10));
+          out.push(line(a, b, "db-handle"), `<circle class="db" cx="${f(a[0])}" cy="${f(a[1])}" r="5"/><circle class="db" cx="${f(b[0])}" cy="${f(b[1])}" r="5"/>`);
+          break;
+        }
         case "dumbbell1":
           out.push(`<rect class="db" x="${f(at[0] - 7)}" y="${f(at[1] - 4)}" width="14" height="8" rx="3"/>`);
           break;
@@ -641,14 +652,24 @@
     tip: "Don't fully lock out at the bottom — keep tension.", mistake: "Lifting the elbow off the pad.",
   });
   def({
-    id: "curl", name: "Biceps Curl", match: /^(?!.*(leg|hamstring|wrist|preacher)).*\bcurls?\b/i, muscles: ["Biceps", "Forearms"], track: "hand",
-    anchor: { foot: [100, 181] }, props: ["dumbbell"],
+    id: "curl", name: "Biceps Curl", match: /^(?!.*(leg|hamstring|wrist|preacher|hammer|cross[- ]?body|neutral)).*\bcurls?\b/i, muscles: ["Biceps", "Forearms"], track: "hand",
+    anchor: { foot: [100, 181] }, props: ["dbEnd"], viewNote: "Grip: palms face up ✋ (weight seen end-on)",
     frames: [
       { ...STAND, ua: 182, fa: 182, label: "Arms straight, elbows at sides" },
       { ...STAND, ua: 176, fa: 20, label: "Curl up, elbows stay put" },
     ],
-    steps: ["Stand tall, weights at your sides, palms forward (thumbs up for hammer curls).", "Keep elbows pinned to your sides.", "Curl the weight up toward your shoulders.", "Lower slowly to straight arms."],
+    steps: ["Stand tall, weights at your sides, palms facing forward.", "Keep elbows pinned to your sides.", "Curl the weight up toward your shoulders, palms facing up.", "Lower slowly to straight arms."],
     tip: "Only your forearms move.", mistake: "Swinging the back or letting elbows drift forward.",
+  });
+  def({
+    id: "hammer", name: "Hammer Curl", match: /hammer[- ]?curls?|cross[- ]?body curls?|neutral[- ]grip curls?/i, muscles: ["Biceps", "Brachialis", "Forearms"], track: "hand",
+    anchor: { foot: [100, 181] }, props: ["dbHammer"], viewNote: "Grip: thumbs up 👍, palms face each other",
+    frames: [
+      { ...STAND, ua: 182, fa: 182, label: "Thumbs up, palms facing your legs" },
+      { ...STAND, ua: 176, fa: 20, label: "Curl up, thumbs stay on top" },
+    ],
+    steps: ["Stand tall, weights at your sides, palms facing your thighs.", "Keep elbows pinned and thumbs pointing up the whole time.", "Curl the weight up like lifting a hammer.", "Lower slowly to straight arms — don't twist your wrists."],
+    tip: "Your palms never turn up — that's what makes it a hammer curl.", mistake: "Turning the wrists or swinging the weight up.",
   });
   def({
     id: "pushdown", name: "Triceps Pushdown", match: /^(?!.*overhead).*(push[- ]?downs?|tricep(s)? (extension|pushdown))/i, muscles: ["Triceps"], track: "hand",
