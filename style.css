@@ -544,3 +544,4 @@ body.no-scroll { overflow: hidden; }
 .fig .db-head { fill: #2a2f3a; stroke: #a3aabb; stroke-width: .9; stroke-linejoin: round; }
 .fig .db-handle { stroke: #c9ced9; stroke-width: 2.6; stroke-linecap: round; }
 .fig.thumb .crease, .fig.thumb .brow, .fig.thumb .mouth, .fig.thumb .waistband { display: none; }
+.fig .knuckle { stroke-width: .6; }

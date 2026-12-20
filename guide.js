@@ -87,12 +87,13 @@
     if (p.foot) o.leg = legIK(o.leg[0], p.foot, kb, p.ft ?? 90);
     if (foot2T) o.leg2 = legIK(o.leg2[0], foot2T, p.kb2 || ex.kb2 || (front ? mirrorDir(kb) : kb), m * (p.ft2 ?? p.ft ?? 90));
     o.faceAng = p.t + (p.hd || 0) + 90 * (ex.facing || 1);
+    o.rot = p.rot; // wrist turn in degrees: 0 = palm toward the body, 180 = palm facing forward
     return o;
   }
 
   // ---------- Interpolation ----------
   const DEFAULTS = { ft: 90, hd: 0, sy: 0, dy: 0, tl: 1, al: 1 };
-  const KEYS = ["t", "hd", "hl", "tl", "al", "al2", "sy", "ua", "fa", "ua2", "fa2", "th", "sh", "ft", "th2", "sh2", "ft2", "dy"];
+  const KEYS = ["t", "hd", "hl", "tl", "al", "al2", "sy", "ua", "fa", "ua2", "fa2", "th", "sh", "ft", "th2", "sh2", "ft2", "dy", "rot"];
   const PTS = ["hip", "hand", "handS", "handH", "hand2", "hand2S", "hand2H", "foot", "foot2"];
   function lerpPose(a, b, k) {
     const o = { anchor: a.anchor || b.anchor, label: b.label, eb: b.eb || a.eb, kb: b.kb || a.kb, eb2: b.eb2 || a.eb2, kb2: b.kb2 || a.kb2 };
@@ -128,6 +129,17 @@
     return line(Q(-6, 0), Q(6, 0), "db-handle") + head(1) + head(-1);
   }
 
+  // A dumbbell that turns with the wrist (front view): across the body, then end-on, then across again
+  function dbTurnSVG(h, E, rot) {
+    const ax = angOf(h[0] - E[0], h[1] - E[1]) + 90, c = Math.cos(((rot || 0) * D));
+    const a = Math.abs(c);
+    const head = (sg) => {
+      const q = add(h, vec(ax, 9.6 * a * sg));
+      return `<ellipse class="db-head" cx="${f(q[0])}" cy="${f(q[1])}" rx="${f(3.1 * a + 5.4 * (1 - a))}" ry="5.4" transform="rotate(${f(ax - 90)} ${f(q[0])} ${f(q[1])})"/>`;
+    };
+    return (a > 0.15 ? line(add(h, vec(ax, 7 * a)), add(h, vec(ax, -7 * a)), "db-handle") : "") + head(-1) + head(1);
+  }
+
   function drawProps(list, j, k) {
     const out = [];
     list.forEach((pr) => {
@@ -139,6 +151,9 @@
           break;
         case "dumbbell":
           out.push(dbSVG(j.arm2[2], j.arm2[1]), dbSVG(j.arm[2], j.arm[1]));
+          break;
+        case "dbTurn":
+          out.push(dbTurnSVG(j.arm2[2], j.arm2[1], j.rot), dbTurnSVG(j.arm[2], j.arm[1], j.rot));
           break;
         case "frontbar": {
           const a = j.arm2[2], b = j.arm[2];
@@ -214,7 +229,7 @@
   const polySVG = (pts, cls) => `<polygon class="${cls}" points="${pts.map(pt).join(" ")}"/>`;
 
   // Which hands hold something (a fist), and where hands press flat on the floor, a bench or bars
-  const GRIP = { dumbbell: 2, dumbbell1: 1, dbEnd: 1, dbHammer: 1, frontbar: 2, handle: 1, rope: 2 };
+  const GRIP = { dumbbell: 2, dbTurn: 2, dumbbell1: 1, dbEnd: 1, dbHammer: 1, frontbar: 2, handle: 1, rope: 2 };
   function gripsOf(ex) {
     if (ex.grip) return 2;
     let g = 0;
@@ -227,7 +242,7 @@
   }
 
   // Hand: a fist around a handle, flat on a surface, or open with four fingers and a thumb
-  function handSVG(arm, far, side, ex, grip) {
+  function handSVG(arm, far, side, ex, grip, rot) {
     const E = arm[1], c = far ? " far" : "";
     let W = arm[2], d = dirOf(E, W);
     const surf = [GROUND].concat(ex && ex.view !== "front" ? ex.surfaces || [] : []).find((y) => Math.abs(W[1] - y) < 7 || (y === GROUND && W[1] > GROUND - 7));
@@ -240,7 +255,23 @@
     const P = (x, y) => add(add(W, vec(d, x)), vec(d + 90, y)); // x along the hand, y across it
     if (grip && !flat) {
       // fist: the fingers curl around the handle, which passes through the middle of the hand
-      return capsule(P(-3, 0), P(3.2, 0), 3.9, 3.7, "skin" + c) +
+      const fist = capsule(P(-3, 0), P(3.2, 0), 3.9, 3.7, "skin" + c);
+      if (rot != null) {
+        if (Math.cos(rot * D) > 0.2) {
+          // back of the hand toward you: a row of knuckles along the top
+          return fist + [-2.6, -0.9, 0.9, 2.6].map((y) => `<circle class="skin knuckle${c}" cx="${f(P(3.4, y)[0])}" cy="${f(P(3.4, y)[1])}" r="1.05"/>`).join("") +
+            line(P(-1.5, -2.4), P(-1.5, 2.4), "crease");
+        }
+        if (Math.cos(rot * D) < -0.2) {
+          // palm toward you: curled fingers across the handle and the thumb over them
+          return fist + [1, 2.4].map((x) => line(P(x, -3.3), P(x, 3.3), "crease")).join("") +
+            [-1.2, 1.2].map((y) => line(P(0.4, y * 2), P(3.6, y * 2), "crease")).join("") +
+            capsule(P(-1.6, 3 * side), P(1.6, -0.6 * side), 1.3, 1.1, "skin" + c);
+        }
+        // halfway: thumb on top, side of the fist toward you
+        return fist + capsule(P(2.4, -2.6), P(4.6, 0), 1.3, 1.1, "skin" + c);
+      }
+      return fist +
         [-1.6, 0.2, 2].map((x) => line(P(x, -3.3 * side), P(x + 0.4, -1.2 * side), "crease")).join("") +
         capsule(P(-1.8, 2.6 * side), P(2.2, 0.4 * side), 1.3, 1.1, "skin" + c);
     }
@@ -347,7 +378,7 @@
       (front ? armSVG(j.arm2, false) : "") + armSVG(j.arm, false) +
       drawProps(props.filter((p) => !p.back && p.kind !== "shadow"), j, k) +
       // hands go on top of what they hold, so the fingers wrap the handle
-      (front ? handSVG(j.arm2, false, -1, ex, grips >= 1) : "") + handSVG(j.arm, false, side, ex, grips >= 1)
+      (front ? handSVG(j.arm2, false, -1, ex, grips >= 1, j.rot) : "") + handSVG(j.arm, false, side, ex, grips >= 1, j.rot)
     );
   }
 
@@ -655,11 +686,12 @@
   ];
   def({
     id: "arnold", name: "Arnold Press", match: /arnold press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view — palms turn as you press",
+    view: "front", anchor: { ground: 100 }, props: ["dbTurn"], viewNote: "Front view — watch the palms turn",
     frames: [
-      { ...STAND, ua: 198, fa: 4, al: 0.85, label: "Weights at chin, palms facing you" },
-      { ...STAND, ua: 112, fa: 6, label: "Open elbows out, palms turn forward" },
-      { ...STAND, ua: 14, fa: 6, label: "Press straight overhead" },
+      { ...STAND, ua: 183, fa: 1, al: 0.82, rot: 0, label: "Weights at chin, palms facing you" },
+      { ...STAND, ua: 132, fa: 4, al: 0.95, rot: 90, label: "Elbows open out, palms turning" },
+      { ...STAND, ua: 100, fa: 4, rot: 180, label: "Palms now face forward" },
+      { ...STAND, ua: 14, fa: 6, rot: 180, label: "Press straight overhead" },
     ],
     steps: ["Hold the dumbbells in front of your chin, palms facing you, elbows in front.", "Open your elbows out to the sides so your palms turn to face forward.", "Keep turning as you press straight up overhead.", "Reverse it on the way down: lower, then turn your palms back to face you."],
     tip: "One smooth move — turn and press together.", mistake: "Going too heavy and arching the lower back.",
