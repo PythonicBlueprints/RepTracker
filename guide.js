@@ -129,6 +129,13 @@
     return line(Q(-6, 0), Q(6, 0), "db-handle") + head(1) + head(-1);
   }
 
+  // A dumbbell seen end-on (its handle points at you): one round head behind the fist
+  const dbEndSVG = (h) => `<circle class="db-head" cx="${f(h[0])}" cy="${f(h[1])}" r="6.4"/><circle class="db-hub" cx="${f(h[0])}" cy="${f(h[1])}" r="2"/>`;
+  // One dumbbell held upright by its top head (goblet squat, overhead triceps): it hangs straight down
+  function dbHangSVG(h) {
+    const r = (cx, cy) => `<rect class="db-head" x="${f(cx - 5.4)}" y="${f(cy - 2.6)}" width="10.8" height="5.2" rx="1.6"/>`;
+    return line([h[0], h[1] - 2], [h[0], h[1] + 10], "db-handle") + r(h[0], h[1] - 4.6) + r(h[0], h[1] + 12.6);
+  }
   // A dumbbell that turns with the wrist (front view): across the body, then end-on, then across again
   function dbTurnSVG(h, E, rot) {
     const ax = angOf(h[0] - E[0], h[1] - E[1]) + 90, c = Math.cos(((rot || 0) * D));
@@ -150,7 +157,8 @@
           out.push(`<circle class="plate" cx="${f(at[0])}" cy="${f(at[1])}" r="${P.r || 14}"/><circle class="hub" cx="${f(at[0])}" cy="${f(at[1])}" r="3"/>`);
           break;
         case "dumbbell":
-          out.push(dbSVG(j.arm2[2], j.arm2[1]), dbSVG(j.arm[2], j.arm[1]));
+          if (P.end) out.push(dbEndSVG(j.arm2[2]), dbEndSVG(j.arm[2]));
+          else out.push(dbSVG(j.arm2[2], j.arm2[1]), dbSVG(j.arm[2], j.arm[1]));
           break;
         case "dbTurn":
           out.push(dbTurnSVG(j.arm2[2], j.arm2[1], j.rot), dbTurnSVG(j.arm[2], j.arm[1], j.rot));
@@ -170,7 +178,7 @@
           break;
         }
         case "dumbbell1":
-          out.push(dbSVG(at, j.arm[1]));
+          out.push(P.hang ? dbHangSVG(at) : P.end ? dbEndSVG(at) : dbSVG(at, j.arm[1]));
           break;
         case "handle": {
           const ax = angOf(at[0] - j.arm[1][0], at[1] - j.arm[1][1]) + 90;
@@ -443,7 +451,7 @@
   });
   def({
     id: "goblet", name: "Goblet Squat", match: /goblet/i, muscles: ["Quads", "Glutes", "Core"], track: "hip", eb: "d",
-    props: ["dumbbell1"],
+    props: [{ kind: "dumbbell1", hang: true }],
     frames: [
       { ...FEET, hip: [100, 111], t: 0, handS: [13, 13], label: "Hold the weight at your chest" },
       { ...FEET, hip: [80, 150], t: 24, handS: [13, 13], label: "Sit down between your knees" },
@@ -611,7 +619,7 @@
   });
   def({
     id: "dbbench", name: "Dumbbell Bench Press", match: /^(?!.*incline).*(dumbbell (bench|chest) press|\bdb (bench|press)\b)/i, muscles: ["Chest", "Triceps", "Front shoulders"], track: "hand",
-    props: [...BENCH, "dumbbell"], frames: benchFrames(true),
+    props: [...BENCH, { kind: "dumbbell", end: true }], frames: benchFrames(true),
     steps: ["Sit with dumbbells on your knees, lie back and bring them over your chest.", "Lower them to the sides of your chest.", "Press them back up and slightly together.", "Keep your feet planted and back flat."],
     tip: "Start light — dumbbells need more balance than a bar.", mistake: "Letting the dumbbells drift too low and wide.",
   });
@@ -626,7 +634,7 @@
   ];
   def({
     id: "inclinedb", name: "Incline Dumbbell Press", match: /incline (dumbbell|db)/i, muscles: ["Upper chest", "Front shoulders", "Triceps"], track: "hand",
-    props: [...INCLINE, "dumbbell"], frames: inclineFrames(true),
+    props: [...INCLINE, { kind: "dumbbell", end: true }], frames: inclineFrames(true),
     steps: ["Set the bench to about 30° and sit back with a dumbbell on each knee.", "Lie back and press them over your shoulders.", "Lower them to the sides of your upper chest.", "Press back up, slightly together."],
     tip: "A low incline (30°) hits the chest better than a steep one.", mistake: "Bench too steep — it turns into a shoulder press.",
   });
@@ -639,7 +647,7 @@
   def({
     id: "dbfly", name: "Dumbbell Fly", match: /^(?!.*(rear|reverse|cable|machine|pec deck)).*(\bfly\b|\bflyes?\b|\bflies\b)/i, muscles: ["Chest"],
     view: "front", noLegs: true, viewNote: "Lying on your back, seen from your feet",
-    props: [{ kind: "rect", x: 80, y: 150, w: 40, h: 9, back: true }, { kind: "line", a: [100, 159], b: [100, 186], back: true }, "dumbbell"],
+    props: [{ kind: "rect", x: 80, y: 150, w: 40, h: 9, back: true }, { kind: "line", a: [100, 159], b: [100, 186], back: true }, { kind: "dumbbell", end: true }],
     frames: [
       { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: -12, fa: -8, label: "Lying on the bench, weights together above chest" },
       { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: 98, fa: 72, label: "Open wide in an arc, soft elbows" },
@@ -698,7 +706,7 @@
   });
   def({
     id: "dbpress", name: "Dumbbell Shoulder Press", match: /dumbbell (shoulder|overhead) press|seated (shoulder|dumbbell) press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
-    props: ["dumbbell"], frames: ohpFrames,
+    props: [{ kind: "dumbbell", end: true }], frames: ohpFrames,
     steps: ["Hold the dumbbells at shoulder height, palms forward.", "Brace your belly and squeeze your glutes.", "Press straight up until your arms are straight.", "Lower back to your shoulders with control."],
     tip: "Seated with back support is easiest to learn.", mistake: "Arching the lower back to push the weight up.",
   });
@@ -710,7 +718,7 @@
   });
   def({
     id: "lateral", name: "Lateral Raise", match: /lateral raises?|side raises?/i, muscles: ["Side shoulders"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view",
     frames: [
       { ...STAND, ua: 172, fa: 174, label: "Arms by your sides" },
       { ...STAND, ua: 90, fa: 96, label: "Raise out to shoulder height" },
@@ -730,7 +738,7 @@
   });
   def({
     id: "frontraise", name: "Front Raise", match: /front raises?/i, muscles: ["Front shoulders"], track: "hand",
-    anchor: { foot: [100, 181] }, props: ["dumbbell"],
+    anchor: { foot: [100, 181] }, props: [{ kind: "dumbbell", end: true }],
     frames: [
       { ...STAND, ua: 176, fa: 176, label: "Weights at your thighs" },
       { ...STAND, ua: 88, fa: 88, label: "Raise to shoulder height" },
@@ -740,7 +748,7 @@
   });
   def({
     id: "reardelt", name: "Rear Delt Fly", match: /rear delt|reverse fly|reverse pec/i, muscles: ["Rear shoulders", "Upper back"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view, bent forward",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view, bent forward",
     frames: [
       { t: 0, tl: 0.28, hd: 180, hl: 8, ua: 180, fa: 180, th: 172, sh: 190, label: "Bent forward, arms hanging" },
       { t: 0, tl: 0.28, hd: 180, hl: 8, ua: 94, fa: 98, th: 172, sh: 190, label: "Raise arms out to the sides" },
@@ -760,7 +768,7 @@
   });
   def({
     id: "shrug", name: "Shrugs", match: /shrugs?/i, muscles: ["Traps"], track: "hand",
-    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view",
+    view: "front", anchor: { ground: 100 }, props: [{ kind: "dumbbell", end: true }], viewNote: "Front view",
     frames: [
       { ...STAND, ua: 176, fa: 180, label: "Arms long, shoulders down" },
       { ...STAND, ua: 176, fa: 180, sy: 9, label: "Shoulders up to your ears" },
@@ -837,7 +845,7 @@
   // ---- Arms ----
   def({
     id: "preacher", name: "Preacher Curl", match: /preacher|scott curl/i, muscles: ["Biceps"], track: "hand",
-    anchor: { hip: [80, 140] }, props: [...SEAT(62, 143, 34), { kind: "line", a: [92, 101], b: [117, 128], cls: "gear-line thick", back: true }, { kind: "line", a: [114, 128], b: [114, 186], back: true }, "dumbbell1"],
+    anchor: { hip: [80, 140] }, props: [...SEAT(62, 143, 34), { kind: "line", a: [92, 101], b: [117, 128], cls: "gear-line thick", back: true }, { kind: "line", a: [114, 128], b: [114, 186], back: true }, { kind: "dumbbell1", end: true }],
     frames: [
       { t: 10, th: 90, sh: 180, ua: 140, fa: 140, label: "Upper arm flat on the pad" },
       { t: 10, th: 90, sh: 180, ua: 140, fa: 8, label: "Curl up, upper arm stays on pad" },
@@ -897,7 +905,7 @@
   });
   def({
     id: "ohtri", name: "Overhead Triceps Extension", match: /overhead (triceps|tricep) extension|french press/i, muscles: ["Triceps"], track: "hand",
-    anchor: { foot: [100, 181] }, props: ["dumbbell1"],
+    anchor: { foot: [100, 181] }, props: [{ kind: "dumbbell1", hang: true }],
     frames: [
       { ...STAND, ua: 2, fa: 2, label: "Weight straight overhead" },
       { ...STAND, ua: 2, fa: -168, label: "Lower behind your head" },
