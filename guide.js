@@ -381,7 +381,7 @@
     anchor: { hip: [92, 133] }, props: [{ kind: "rect", x: 20, y: 138, w: 116, h: 8, back: true }, { kind: "line", a: [40, 146], b: [40, 186], back: true }, { kind: "line", a: [120, 146], b: [120, 186], back: true }, { kind: "pad", at: "ankle", r: 6, dy: -6 }],
     frames: [
       { t: 270, hd: 10, ua: 185, fa: 100, th: 90, sh: 90, ft: 180, label: "Lie face down, legs long" },
-      { t: 270, hd: 10, ua: 185, fa: 100, th: 92, sh: 345, ft: 75, label: "Curl heels toward your butt" },
+      { t: 270, hd: 10, ua: 185, fa: 100, th: 92, sh: -15, ft: 75, label: "Curl heels toward your butt" },
     ],
     steps: ["Lie face down, pad just above your heels.", "Curl your heels toward your butt.", "Squeeze the back of your legs at the top.", "Lower slowly to almost straight."],
     tip: "Keep your hips pressed into the bench.", mistake: "Hips lifting off the pad.",
@@ -460,7 +460,7 @@
     view: "front", noLegs: true, viewNote: "Lying on your back, seen from your feet",
     props: [{ kind: "rect", x: 80, y: 150, w: 40, h: 9, back: true }, { kind: "line", a: [100, 159], b: [100, 186], back: true }, "dumbbell"],
     frames: [
-      { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: 348, fa: 352, label: "Lying on the bench, weights together above chest" },
+      { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: -12, fa: -8, label: "Lying on the bench, weights together above chest" },
       { hip: [100, 152], t: 0, tl: 0.35, hl: 11, ua: 98, fa: 72, label: "Open wide in an arc, soft elbows" },
     ],
     steps: ["Lie on a flat bench with dumbbells pressed up over your chest, palms facing.", "Keep a small bend in your elbows.", "Open your arms out wide in a big arc until you feel a chest stretch.", "Hug them back up together over your chest."],
@@ -623,7 +623,7 @@
     props: [{ kind: "rect", x: 40, y: 160, w: 70, h: 7, back: true }, { kind: "line", a: [146, 148], b: [150, 186], cls: "gear-line thick", back: true }, { kind: "cable", from: [188, 130] }, "handle"],
     frames: [
       { hip: [74, 155], t: 16, foot: [138, 166], ft: 15, hand: [143, 118], label: "Arms long, chest up" },
-      { hip: [74, 155], t: 354, foot: [138, 166], ft: 15, hand: [97, 133], label: "Pull to your belly, squeeze back" },
+      { hip: [74, 155], t: -8, foot: [138, 166], ft: 15, hand: [84, 129], label: "Pull to your belly, squeeze back" },
     ],
     steps: ["Sit tall, feet on the platform, knees slightly bent.", "Pull the handle to your belly.", "Squeeze your shoulder blades together.", "Reach forward slowly to straight arms."],
     tip: "Chest proud, no rounding forward.", mistake: "Rocking the whole body back and forth.",
@@ -675,7 +675,7 @@
     anchor: { foot: [100, 181] }, props: ["dumbbell1"],
     frames: [
       { ...STAND, ua: 2, fa: 2, label: "Weight straight overhead" },
-      { ...STAND, ua: 2, fa: 192, label: "Lower behind your head" },
+      { ...STAND, ua: 2, fa: -168, label: "Lower behind your head" },
     ],
     steps: ["Hold one dumbbell with both hands over your head.", "Keep elbows pointing up, close to your head.", "Lower the weight behind your head.", "Straighten your arms to lift it back up."],
     tip: "Brace your core so your back doesn't arch.", mistake: "Elbows flaring wide.",
@@ -697,7 +697,7 @@
     anchor: { hand: [110, 18] }, noGround: true, props: [{ kind: "line", a: [60, 18], b: [160, 18], cls: "gear-line thick", back: true }],
     frames: [
       { t: 0, ua: 0, fa: 0, th: 180, sh: 180, ft: 120, label: "Hang still" },
-      { t: 352, ua: 0, fa: 0, th: 88, sh: 92, ft: 30, label: "Lift legs to hip height" },
+      { t: -8, ua: 0, fa: 0, th: 88, sh: 92, ft: 30, label: "Lift legs to hip height" },
     ],
     steps: ["Hang from a bar with straight arms.", "Brace your abs so you don't swing.", "Lift your legs to hip height (bend knees to make it easier).", "Lower slowly."],
     tip: "Knee raises first, straight legs later.", mistake: "Swinging to get the legs up.",
@@ -716,7 +716,7 @@
     id: "cablecrunch", name: "Cable Crunch", match: /cable crunch/i, muscles: ["Abs"], track: "shoulder",
     anchor: { knee: [92, 182] }, props: [{ kind: "cable", from: [116, 8] }, "handle"],
     frames: [
-      { t: 10, ua: 160, fa: 330, th: 180, sh: 270, ft: 180, label: "Kneel tall, rope by your head" },
+      { t: 10, ua: 160, fa: -30, th: 180, sh: 270, ft: 180, label: "Kneel tall, rope by your head" },
       { t: 80, hd: 20, ua: 230, fa: 40, th: 165, sh: 270, ft: 180, label: "Curl elbows down to your thighs" },
     ],
     steps: ["Kneel facing the cable, hold the rope beside your head.", "Keep hips still and curl your chest down toward your thighs.", "Squeeze your abs at the bottom.", "Uncurl slowly."],
@@ -844,7 +844,7 @@
     props: [{ kind: "rect", x: 20, y: 172, w: 160, h: 6, back: true }, { kind: "line", a: [150, 174], b: [158, 148], cls: "gear-line thick", back: true }, { kind: "cable", from: [176, 150] }, "handle"],
     frames: [
       { hip: [110, 164], t: 30, foot: [150, 166], ft: 40, hand: [150, 140], label: "Catch: knees bent, arms long" },
-      { hip: [80, 164], t: 344, foot: [150, 166], ft: 40, hand: [100, 138], label: "Legs push, lean back, pull" },
+      { hip: [80, 164], t: -16, foot: [150, 166], ft: 40, hand: [100, 138], label: "Legs push, lean back, pull" },
     ],
     steps: ["Strap your feet in, sit tall holding the handle.", "Push with your legs first.", "Then lean back slightly and pull the handle to your ribs.", "Return: arms, then body, then knees."],
     tip: "Order: legs → body → arms, then reverse.", mistake: "Pulling with arms before the legs push.",
