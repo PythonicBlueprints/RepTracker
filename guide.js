@@ -434,6 +434,16 @@
     { hip: [96, 121], t: 270, foot: [124, 181], kb: "u", hand: [dumb ? 56 : 62, dumb ? 108 : 102], eb: "d", label: dumb ? "Lower to the sides of your chest" : "Lower the bar to mid-chest" },
   ];
   def({
+    id: "cgbench", name: "Close-Grip Bench Press", match: /close[- ]?grip (bench|press)|\bcgbp\b/i, muscles: ["Triceps", "Chest", "Front shoulders"], track: "hand",
+    props: [...BENCH, "barbell"], viewNote: "Grip: hands shoulder-width, elbows tucked in",
+    frames: [
+      { hip: [96, 121], t: 270, foot: [124, 181], kb: "u", hand: [56, 66], eb: "d", label: "Arms straight, hands shoulder-width" },
+      { hip: [96, 121], t: 270, foot: [124, 181], kb: "u", hand: [77, 104], eb: "d", label: "Lower to your lower chest, elbows close" },
+    ],
+    steps: ["Lie on the bench and grip the bar at shoulder-width (narrower than normal).", "Keep your elbows tucked close to your sides.", "Lower the bar to your lower chest.", "Press back up by straightening your arms."],
+    tip: "Shoulder-width is close enough — a very narrow grip hurts the wrists.", mistake: "Letting the elbows flare out wide.",
+  });
+  def({
     id: "bench", name: "Bench Press", match: /^(?!.*(incline|dumbbell|\bdb\b)).*(bench press|chest press|floor press)/i, muscles: ["Chest", "Triceps", "Front shoulders"], track: "hand",
     props: [...BENCH, "barbell"], frames: benchFrames(false),
     steps: ["Lie on the bench, eyes under the bar, feet flat on the floor.", "Grip a bit wider than shoulders, squeeze shoulder blades together.", "Lower the bar to your mid-chest, elbows about 45° from your body.", "Press it back up over your shoulders."],
@@ -515,7 +525,18 @@
     { ...FEET, hip: [100, 112], t: 0, handS: [3, -55], eb: "f", label: "Press straight overhead" },
   ];
   def({
-    id: "dbpress", name: "Dumbbell Shoulder Press", match: /dumbbell (shoulder|overhead) press|arnold|seated (shoulder|dumbbell) press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
+    id: "arnold", name: "Arnold Press", match: /arnold press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
+    view: "front", anchor: { ground: 100 }, props: ["dumbbell"], viewNote: "Front view — palms turn as you press",
+    frames: [
+      { ...STAND, ua: 198, fa: 4, al: 0.85, label: "Weights at chin, palms facing you" },
+      { ...STAND, ua: 112, fa: 6, label: "Open elbows out, palms turn forward" },
+      { ...STAND, ua: 14, fa: 6, label: "Press straight overhead" },
+    ],
+    steps: ["Hold the dumbbells in front of your chin, palms facing you, elbows in front.", "Open your elbows out to the sides so your palms turn to face forward.", "Keep turning as you press straight up overhead.", "Reverse it on the way down: lower, then turn your palms back to face you."],
+    tip: "One smooth move — turn and press together.", mistake: "Going too heavy and arching the lower back.",
+  });
+  def({
+    id: "dbpress", name: "Dumbbell Shoulder Press", match: /dumbbell (shoulder|overhead) press|seated (shoulder|dumbbell) press/i, muscles: ["Shoulders", "Triceps"], track: "hand",
     props: ["dumbbell"], frames: ohpFrames,
     steps: ["Hold the dumbbells at shoulder height, palms forward.", "Brace your belly and squeeze your glutes.", "Press straight up until your arms are straight.", "Lower back to your shoulders with control."],
     tip: "Seated with back support is easiest to learn.", mistake: "Arching the lower back to push the weight up.",
@@ -589,13 +610,25 @@
 
   // ---- Back ----
   def({
-    id: "pullup", name: "Pull-Up / Chin-Up", match: /pull[- ]?ups?|chin[- ]?ups?|muscle[- ]?ups?/i, muscles: ["Lats", "Biceps", "Upper back"], track: "shoulder",
-    anchor: { hand: [110, 18] }, noGround: true, props: [{ kind: "line", a: [60, 18], b: [160, 18], cls: "gear-line thick", back: true }],
+    id: "chinup", name: "Chin-Up", match: /chin[- ]?ups?|underhand pull[- ]?ups?/i, muscles: ["Lats", "Biceps", "Upper back"], track: "shoulder",
+    anchor: { hand: [110, 18] }, noGround: true, viewNote: "Grip: palms face you, hands shoulder-width",
+    props: [{ kind: "line", a: [60, 18], b: [160, 18], cls: "gear-line thick", back: true }],
     frames: [
-      { t: 0, ua: 2, fa: 2, th: 165, sh: 235, ft: 160, label: "Hang with straight arms" },
+      { t: 0, ua: 2, fa: 2, th: 165, sh: 235, ft: 160, label: "Hang, palms facing you" },
       { t: 2, ua: 160, fa: 12, th: 160, sh: 235, ft: 160, label: "Pull your chin over the bar" },
     ],
-    steps: ["Hang from the bar, hands a bit wider than shoulders (palms toward you for chin-ups).", "Pull your shoulder blades down and back.", "Pull until your chin is over the bar.", "Lower all the way to straight arms."],
+    steps: ["Grab the bar with palms facing you, hands about shoulder-width.", "Hang with straight arms, shoulders pulled down.", "Pull until your chin is over the bar, elbows driving down.", "Lower all the way to straight arms."],
+    tip: "Chin-ups use more biceps — usually a bit easier than pull-ups.", mistake: "Kicking the legs or only doing half reps.",
+  });
+  def({
+    id: "pullup", name: "Pull-Up", match: /pull[- ]?ups?|muscle[- ]?ups?/i, muscles: ["Lats", "Upper back", "Biceps"], track: "shoulder",
+    view: "front", noGround: true, eb: "d", viewNote: "Front view — wide grip, palms face away",
+    props: [{ kind: "line", a: [42, 18], b: [158, 18], cls: "gear-line thick", back: true }],
+    frames: [
+      { hip: [100, 112], t: 0, hand: [140, 18], th: 180, sh: 182, ft: 180, label: "Hang, hands wider than shoulders" },
+      { hip: [100, 80], t: 0, hand: [140, 18], th: 180, sh: 182, ft: 180, label: "Pull your chin over the bar, elbows down" },
+    ],
+    steps: ["Grab the bar with palms facing away, hands wider than your shoulders.", "Hang with straight arms, shoulders pulled down.", "Pull your elbows down to your sides until your chin is over the bar.", "Lower all the way to straight arms."],
     tip: "Can't do one yet? Use a band, the assisted machine, or slow lowering only.", mistake: "Kipping or only doing half reps.",
   });
   def({
@@ -650,6 +683,16 @@
     ],
     steps: ["Sit so your armpit is snug at the top of the pad.", "Upper arm stays flat on the pad.", "Curl the weight up toward your shoulder.", "Lower slowly until your arm is almost straight."],
     tip: "Don't fully lock out at the bottom — keep tension.", mistake: "Lifting the elbow off the pad.",
+  });
+  def({
+    id: "bbcurl", name: "Barbell Curl", match: /^(?!.*(preacher|reverse)).*(barbell|ez[- ]?bar|\bbb\b).*\bcurls?\b/i, muscles: ["Biceps", "Forearms"], track: "hand",
+    anchor: { foot: [100, 181] }, props: [{ kind: "barbell", r: 11 }], viewNote: "Grip: palms face up, hands shoulder-width",
+    frames: [
+      { ...STAND, ua: 182, fa: 182, label: "Bar at your thighs, elbows at sides" },
+      { ...STAND, ua: 176, fa: 20, label: "Curl up, elbows stay put" },
+    ],
+    steps: ["Stand tall, bar at your thighs, palms facing forward, hands shoulder-width.", "Keep elbows pinned to your sides.", "Curl the bar up toward your shoulders.", "Lower slowly to straight arms."],
+    tip: "Only your forearms move.", mistake: "Leaning back and swinging the bar up.",
   });
   def({
     id: "curl", name: "Biceps Curl", match: /^(?!.*(leg|hamstring|wrist|preacher|hammer|cross[- ]?body|neutral)).*\bcurls?\b/i, muscles: ["Biceps", "Forearms"], track: "hand",
