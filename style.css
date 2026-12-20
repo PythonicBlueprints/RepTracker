@@ -455,6 +455,21 @@ body.no-scroll { overflow: hidden; }
 /* Exercise guide figures */
 .fig .limb { fill: none; stroke: var(--accent-2); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .fig .limb.far { stroke: #5a49b0; }
+.fig .limb.arm-up { stroke-width: 8.5; }
+.fig .limb.arm-low { stroke-width: 7; }
+.fig .limb.leg-up { stroke-width: 10.5; }
+.fig .limb.leg-low { stroke-width: 8; }
+.fig .body { fill: var(--accent-2); stroke: var(--accent-2); stroke-width: 3; stroke-linejoin: round; }
+.fig .neck { stroke: var(--accent-2); stroke-width: 5.5; stroke-linecap: round; }
+.fig .palm { fill: var(--accent-2); stroke: var(--accent-2); stroke-width: 2.2; stroke-linejoin: round; }
+.fig .palm.far { fill: #5a49b0; stroke: #5a49b0; }
+.fig .finger { stroke: var(--accent-2); stroke-width: 1.75; stroke-linecap: round; }
+.fig .finger.thumb { stroke-width: 2.1; }
+.fig .finger.far { stroke: #5a49b0; }
+.fig .sole { stroke: var(--accent-2); stroke-width: 6.5; stroke-linecap: round; }
+.fig .sole.far { stroke: #5a49b0; }
+.fig .toe-gap { stroke: var(--bg); stroke-width: .8; }
+.fig.thumb .finger, .fig.thumb .toe, .fig.thumb .toe-gap { display: none; }
 .fig .torso { stroke: var(--accent-2); stroke-width: 12; stroke-linecap: round; }
 .fig .head { fill: var(--accent-2); }
 .fig .ground { stroke: var(--border); stroke-width: 2; }
