@@ -1,6 +1,6 @@
 // Bump CACHE and the ?v= numbers in index.html whenever an app file changes.
-const CACHE = "reptracker-v18";
-const ASSETS = ["./", "index.html", "style.css?v=18", "guide.js?v=18", "app.js?v=18", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "reptracker-v19";
+const ASSETS = ["./", "index.html", "style.css?v=19", "guide.js?v=19", "app.js?v=19", "manifest.json", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));

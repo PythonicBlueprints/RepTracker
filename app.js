@@ -339,8 +339,13 @@
   }
 
   function loadDayTemplate(day) {
+    // If anything has been logged (or a saved workout is being edited), switching
+    // day only relabels the workout — the entered exercises are never wiped.
     const hasData = draft.exercises.some((e) => e.sets.some((s) => hasVal(s, e.type || "weights")));
-    if (hasData && !confirm("Replace the exercises you've entered with this day's template?")) return false;
+    if (hasData || draft.editingId) {
+      toast(`Moved to ${day.name} — your exercises are kept`);
+      return true;
+    }
     draft.exercises = day.exercises.map((name) => {
       const type = typeFor(name);
       const last = lastSession(name, draft.date, draft.editingId);
